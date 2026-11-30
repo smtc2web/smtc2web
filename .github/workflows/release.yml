@@ -2,6 +2,11 @@ name: "Release"
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "要重建 latest.json 的已有版本标签（例如 v0.7.3）"
+        required: true
+        type: string
   push:
     tags:
       - v*.*.*
@@ -11,6 +16,8 @@ permissions:
 
 jobs:
   publish-tauri:
+    # 手动触发仅用于重建 latest.json，不重复构建安装包。
+    if: github.event_name == 'push'
     permissions:
       contents: write
     strategy:
@@ -92,18 +99,31 @@ jobs:
 
   finalize:
     needs: [publish-tauri]
+    # 正常发布要求构建成功；手动触发时 publish-tauri 被跳过，直接重建清单。
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.publish-tauri.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      REPAIR_TAG: ${{ inputs.tag }}
     steps:
       - name: Generate and upload merged latest.json
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
+          TAG="${REPAIR_TAG:-$GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::无效的版本标签: $TAG"
+            exit 1
+          fi
           VERSION="${TAG#v}"
 
-          gh release download "$TAG" --repo "${{ github.repository }}" -D ./release-assets --clobber
+          if [ -n "$REPAIR_TAG" ]; then
+            # 修复清单时只需要签名文件，避免重复下载数百 MB 安装包。
+            gh release download "$TAG" --repo "${{ github.repository }}" -D ./release-assets --clobber --pattern '*.sig'
+          else
+            gh release download "$TAG" --repo "${{ github.repository }}" -D ./release-assets --clobber
+          fi
 
           node -e "
           const fs = require('fs');
@@ -126,7 +146,7 @@ jobs:
             { installer: 'smtc2web_' + version + '_amd64.AppImage', keys: ['linux-x86_64-appimage'] },
             { installer: 'smtc2web_' + version + '_arm64.deb', keys: ['linux-aarch64', 'linux-aarch64-deb'] },
             { installer: 'smtc2web-' + version + '-1.aarch64.rpm', keys: ['linux-aarch64-rpm'] },
-            { installer: 'smtc2web_' + version + '_arm64.AppImage', keys: ['linux-aarch64-appimage'] },
+            { installer: 'smtc2web_' + version + '_aarch64.AppImage', keys: ['linux-aarch64-appimage'] },
           ];
 
           for (const entry of entries) {
@@ -151,7 +171,12 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
         run: |
           R2_URL="${{ vars.R2_PUBLIC_URL || 'https://download.smtc2web.org' }}"
-          VERSION="${GITHUB_REF_NAME}"
+          TAG="${REPAIR_TAG:-$GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::无效的版本标签: $TAG"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
 
           if [ -z "$R2_BUCKET" ]; then
             echo "::error::R2_BUCKET is empty, set repository variable or secret R2_BUCKET"
@@ -171,6 +196,10 @@ jobs:
 
           for f in ./release-assets/*; do
             name="$(basename "$f")"
+            # 手动修复清单时只更新 latest.json，安装包已经存在于 R2。
+            if [ -n "$REPAIR_TAG" ] && [ "$name" != "latest.json" ]; then
+              continue
+            fi
             case "$name" in
               *.json) ct="application/json" ;;
               *.sig) ct="text/plain" ;;
