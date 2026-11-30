@@ -158,9 +158,11 @@
                         :list="'font-list-' + uid"
                         :placeholder="scanningFonts ? t('settings.appearance.fontFamily.scanning') : t('settings.appearance.fontFamily.placeholder')"
                         class="form-input font-input"
+                        @focus="fontQuery = ''"
+                        @input="handleFontInput"
                     />
                     <datalist :id="'font-list-' + uid">
-                        <option v-for="f in systemFonts" :key="f" :value="f" />
+                        <option v-for="f in visibleFonts" :key="f" :value="f" />
                     </datalist>
                     <span v-if="scanningFonts" class="font-scan-hint">
                         {{ t("settings.appearance.fontFamily.scanningHint") }}
@@ -225,9 +227,24 @@ const checkingUpdate = ref(false);
 const updateStatus = ref<UpdateCheckResult | null>(null);
 const systemFonts = ref<string[]>([]);
 const scanningFonts = ref(false);
+const fontQuery = ref("");
+/** WebKitGTK 的原生 datalist 弹层高度无法用 CSS 限制，只渲染少量候选。 */
+const MAX_FONT_SUGGESTIONS = 8;
 const uid = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+
+const visibleFonts = computed(() => {
+    const query = fontQuery.value.trim().toLowerCase();
+    const matched = query
+        ? systemFonts.value.filter((font) => font.toLowerCase().includes(query))
+        : systemFonts.value;
+    return matched.slice(0, MAX_FONT_SUGGESTIONS);
+});
+
+function handleFontInput(event: Event) {
+    fontQuery.value = (event.target as HTMLInputElement).value;
+}
 
 const updateStatusText = computed(() => {
     if (!updateStatus.value) return "";
