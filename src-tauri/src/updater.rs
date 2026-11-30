@@ -120,31 +120,40 @@ pub async fn start_update(app: AppHandle) -> Result<(), String> {
     log_info!("开始下载并安装更新: {}", update.version);
 
     let downloaded = std::sync::Arc::new(AtomicU64::new(0));
-    let downloaded_for_chunk = downloaded.clone();
-    let app_for_progress = app.clone();
 
-    update
-        .download_and_install(
-            move |chunk_length, content_length| {
-                let current = downloaded_for_chunk
-                    .fetch_add(chunk_length as u64, Ordering::Relaxed)
-                    + chunk_length as u64;
-                let percent = content_length
-                    .filter(|total| *total > 0)
-                    .map(|total| (current as f64 / total as f64 * 100.0).min(100.0));
-                let _ = app_for_progress.emit(
-                    "update-progress",
-                    UpdateProgress {
-                        downloaded: current,
-                        total: content_length,
-                        percent,
-                    },
-                );
-            },
-            || {},
-        )
-        .await
-        .map_err(|e| format!("安装更新失败: {}", e))?;
+    // Linux 上 deb/rpm 由本模块自行安装：Tauri 默认直接执行 `rpm -U`，
+    // 而 Fedora 默认 `%_pkgverify_level all` 会拒绝未签名的 RPM，使更新必然
+    // 失败。这里仍先用 `download` 让 updater 校验 minisign 签名，再按安装包
+    // 类型安装，避免绕过更新器自身的完整性校验。
+    #[cfg(target_os = "linux")]
+    {
+        let bytes = update
+            .download(progress_callback(app.clone(), downloaded.clone()), || {})
+            .await
+            .map_err(|e| format!("下载更新失败: {}", e))?;
+
+        let package = match tauri::utils::platform::bundle_type() {
+            Some(tauri::utils::config::BundleType::Deb) => Some(LinuxPackage::Deb),
+            Some(tauri::utils::config::BundleType::Rpm) => Some(LinuxPackage::Rpm),
+            _ => None,
+        };
+
+        match package {
+            Some(package) => install_linux_package(&bytes, package)?,
+            // AppImage 及无法识别的安装方式继续交给 updater 插件处理。
+            None => update
+                .install(&bytes)
+                .map_err(|e| format!("安装更新失败: {}", e))?,
+        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        update
+            .download_and_install(progress_callback(app.clone(), downloaded.clone()), || {})
+            .await
+            .map_err(|e| format!("安装更新失败: {}", e))?;
+    }
 
     let _ = app.emit(
         "update-progress",
@@ -156,6 +165,234 @@ pub async fn start_update(app: AppHandle) -> Result<(), String> {
     );
 
     app.restart();
+}
+
+/// 构造下载进度回调，供 updater 的 `download` / `download_and_install` 使用。
+fn progress_callback(
+    app: AppHandle,
+    downloaded: std::sync::Arc<AtomicU64>,
+) -> impl FnMut(usize, Option<u64>) {
+    move |chunk_length, content_length| {
+        let current =
+            downloaded.fetch_add(chunk_length as u64, Ordering::Relaxed) + chunk_length as u64;
+        let percent = content_length
+            .filter(|total| *total > 0)
+            .map(|total| (current as f64 / total as f64 * 100.0).min(100.0));
+        let _ = app.emit(
+            "update-progress",
+            UpdateProgress {
+                downloaded: current,
+                total: content_length,
+                percent,
+            },
+        );
+    }
+}
+
+/* ------------------------- Linux 安装包安装 ------------------------- */
+
+/// 支持在应用内安装的 Linux 系统包类型。
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy)]
+enum LinuxPackage {
+    Deb,
+    Rpm,
+}
+
+#[cfg(target_os = "linux")]
+impl LinuxPackage {
+    /// 根据更新包文件头判断包类型。
+    fn detect(bytes: &[u8]) -> Option<Self> {
+        const DEB_MAGIC: &[u8] = b"!<arch>\ndebian-binary";
+        const RPM_MAGIC: &[u8] = &[0xED, 0xAB, 0xEE, 0xDB];
+
+        if bytes.starts_with(DEB_MAGIC) {
+            Some(Self::Deb)
+        } else if bytes.starts_with(RPM_MAGIC) {
+            Some(Self::Rpm)
+        } else {
+            None
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Deb => "deb",
+            Self::Rpm => "rpm",
+        }
+    }
+
+    /// 返回安装命令及其参数。
+    fn install_command(self) -> (&'static str, &'static [&'static str]) {
+        match self {
+            Self::Deb => ("dpkg", &["-i"]),
+            // 更新包由 updater 的 minisign 签名保证来源与完整性，这里跳过
+            // 发行版层面的 GPG 校验：Fedora 默认 `%_pkgverify_level all`
+            // 会拒绝 Tauri 产物这类未用发行版密钥签名的包。
+            Self::Rpm => ("rpm", &["-U", "--replacepkgs", "--nosignature"]),
+        }
+    }
+}
+
+/// 使用系统包管理器安装更新包，必要时通过 pkexec / sudo 提权。
+#[cfg(target_os = "linux")]
+fn install_linux_package(bytes: &[u8], package: LinuxPackage) -> Result<(), String> {
+    // 安装器类型由运行环境决定，这里再核对一次更新包格式，避免把 .rpm
+    // 交给 dpkg 或把 .deb 交给 rpm。
+    let kind_matches = matches!(
+        (LinuxPackage::detect(bytes), package),
+        (Some(LinuxPackage::Deb), LinuxPackage::Deb) | (Some(LinuxPackage::Rpm), LinuxPackage::Rpm)
+    );
+    if !kind_matches {
+        return Err("更新包格式与当前安装方式不匹配".to_string());
+    }
+
+    let temp_dir = tempfile::Builder::new()
+        .prefix("smtc2web-update")
+        .tempdir()
+        .map_err(|e| format!("创建更新临时目录失败: {}", e))?;
+    let package_path = temp_dir
+        .path()
+        .join(format!("smtc2web-update.{}", package.extension()));
+    std::fs::write(&package_path, bytes).map_err(|e| format!("写入更新包失败: {}", e))?;
+
+    let (command, args) = package.install_command();
+    let mut last_error = None;
+
+    // 1) pkexec：桌面环境下的 polkit 图形授权框。
+    match run_elevated("pkexec", command, args, &package_path) {
+        Ok(()) => return Ok(()),
+        Err(e) => {
+            log_warn!("通过 pkexec 安装更新失败: {}", e);
+            if last_error.is_none() {
+                last_error = Some(e);
+            }
+        }
+    }
+
+    // 2) zenity / kdialog 获取密码后交给 sudo -S。
+    if let Some(password) = read_password_graphically() {
+        match run_sudo_with_password(&password, command, args, &package_path) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                log_warn!("通过 sudo 安装更新失败: {}", e);
+                last_error = Some(e);
+            }
+        }
+    }
+
+    // 3) sudo -n：已配置 NOPASSWD 或缓存了凭据时可用。
+    match run_elevated("sudo", command, args, &package_path) {
+        Ok(()) => Ok(()),
+        // 优先返回包管理器/提权阶段的详细错误，而不是 sudo 的密码提示。
+        Err(e) => Err(last_error.unwrap_or(e)),
+    }
+}
+
+/// 执行一个需要提权的命令，失败时返回包含包管理器 stderr 的错误信息。
+#[cfg(target_os = "linux")]
+fn run_elevated(
+    elevater: &str,
+    command: &str,
+    args: &[&str],
+    package_path: &std::path::Path,
+) -> Result<(), String> {
+    let mut cmd = std::process::Command::new(elevater);
+    if elevater == "sudo" {
+        // GUI 进程没有终端，避免 sudo 等待交互式密码输入。
+        cmd.arg("-n");
+    }
+
+    let output = cmd
+        .arg(command)
+        .args(args)
+        .arg(package_path)
+        .output()
+        .map_err(|e| format!("无法执行 {}: {}", elevater, e))?;
+
+    command_output_result(elevater, output)
+}
+
+/// 使用 zenity 或 kdialog 弹出图形密码框。
+#[cfg(target_os = "linux")]
+fn read_password_graphically() -> Option<String> {
+    const PROMPT: &str = "Enter your password to install the update:";
+
+    let text = format!("--text={PROMPT}");
+    let zenity = std::process::Command::new("zenity")
+        .args(["--password", "--title=Authentication Required", &text])
+        .output();
+    if let Ok(output) = zenity
+        && output.status.success()
+    {
+        return Some(String::from_utf8_lossy(&output.stdout).trim().to_string());
+    }
+
+    let kdialog = std::process::Command::new("kdialog")
+        .args(["--password", PROMPT])
+        .output();
+    if let Ok(output) = kdialog
+        && output.status.success()
+    {
+        return Some(String::from_utf8_lossy(&output.stdout).trim().to_string());
+    }
+
+    None
+}
+
+/// 将密码写入 `sudo -S` 的 stdin 并执行安装命令。
+#[cfg(target_os = "linux")]
+fn run_sudo_with_password(
+    password: &str,
+    command: &str,
+    args: &[&str],
+    package_path: &std::path::Path,
+) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = std::process::Command::new("sudo")
+        .arg("-S")
+        .arg(command)
+        .args(args)
+        .arg(package_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("无法执行 sudo: {}", e))?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        writeln!(stdin, "{}", password).map_err(|e| format!("写入 sudo 密码失败: {}", e))?;
+    }
+
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("等待 sudo 执行失败: {}", e))?;
+    command_output_result("sudo", output)
+}
+
+/// 将命令输出转换为结果，错误信息优先使用 stderr 的内容。
+#[cfg(target_os = "linux")]
+fn command_output_result(program: &str, output: std::process::Output) -> Result<(), String> {
+    if output.status.success() {
+        return Ok(());
+    }
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let detail = stderr.trim();
+    let detail = if detail.is_empty() {
+        stdout.trim()
+    } else {
+        detail
+    };
+
+    Err(if detail.is_empty() {
+        format!("{} 退出码 {}", program, output.status)
+    } else {
+        format!("{}: {}", program, detail)
+    })
 }
 
 /* ------------------------- 博客更新日志 ------------------------- */
@@ -431,6 +668,20 @@ fn truncate_changelog(mut text: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn detect_linux_package_formats() {
+        assert!(matches!(
+            LinuxPackage::detect(b"!<arch>\ndebian-binary   "),
+            Some(LinuxPackage::Deb)
+        ));
+        assert!(matches!(
+            LinuxPackage::detect(&[0xED, 0xAB, 0xEE, 0xDB, 0x03, 0x00]),
+            Some(LinuxPackage::Rpm)
+        ));
+        assert!(LinuxPackage::detect(b"\x7fELF").is_none());
+    }
 
     #[test]
     fn test_pending_update_default_is_empty() {

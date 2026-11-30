@@ -3,10 +3,22 @@ use super::{
     set_cached_album_art,
 };
 use mpris::PlaybackStatus;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
+/// 最近一次轮询到的歌曲及其封面地址。
+///
+/// 封面地址必须和歌曲绑定：部分播放器（例如 Open Orpheus）切歌时会先
+/// 发布一条不含 `mpris:artUrl` 的新元数据，随后再单独发布封面。如果只
+/// 保存一个全局地址，新歌会拿到上一首的地址，把旧封面按新歌 ID 缓存，
+/// 之后即使正确的封面地址到达也不会再更新。
+struct ArtReference {
+    song_id: String,
+    url: Option<String>,
+}
+
 pub struct MprisSession {
-    last_art_url: Mutex<Option<String>>,
+    last_art: Mutex<Option<ArtReference>>,
 }
 
 impl MprisSession {
@@ -69,7 +81,7 @@ impl MediaSession for MprisSession {
         Self: Sized,
     {
         Ok(MprisSession {
-            last_art_url: Mutex::new(None),
+            last_art: Mutex::new(None),
         })
     }
 
@@ -94,10 +106,7 @@ impl MediaSession for MprisSession {
         let artists = metadata.artists().unwrap_or_default();
         let artist = Self::format_artist_list(&artists);
         let album = metadata.album_name().unwrap_or_default().to_string();
-        let art_url = metadata
-            .art_url()
-            .map(|u| u.to_string())
-            .unwrap_or_default();
+        let art_url = metadata.art_url().map(str::to_string);
         let length_us = metadata.length().map(|d| d.as_micros() as i64).unwrap_or(0);
 
         let status = player
@@ -113,10 +122,13 @@ impl MediaSession for MprisSession {
         let display_name = Self::extract_display_name(&player);
         let app_id = player.bus_name().to_string();
 
-        if let Ok(mut cached_url) = self.last_art_url.lock()
-            && !art_url.is_empty()
-        {
-            *cached_url = Some(art_url.clone());
+        // 每次都整体替换，包含 `art_url` 为空的情况：切歌后播放器可能
+        // 先发布无封面元数据，此时不能继续沿用上一首的地址。
+        if let Ok(mut last_art) = self.last_art.lock() {
+            *last_art = Some(ArtReference {
+                song_id: generate_song_id(&title, &artist, &album),
+                url: art_url,
+            });
         }
 
         crate::log_info!(
@@ -146,14 +158,22 @@ impl MediaSession for MprisSession {
             return Some(cached);
         }
 
-        let art_url = self.last_art_url.lock().ok()?.clone()?;
+        // 只使用与目标歌曲匹配的封面地址，避免把上一首的封面按新歌 ID 缓存。
+        let art_url = {
+            let last_art = self.last_art.lock().ok()?;
+            let reference = last_art.as_ref()?;
+            if reference.song_id != song_id {
+                return None;
+            }
+            reference.url.clone()?
+        };
 
-        let file_path = art_url.strip_prefix("file://")?;
+        let file_path = file_url_to_path(&art_url)?;
 
-        let data = std::fs::read(file_path).ok()?;
+        let data = std::fs::read(&file_path).ok()?;
 
         use base64::{Engine, engine::general_purpose::STANDARD};
-        let mime = mime_guess::from_path(file_path)
+        let mime = mime_guess::from_path(&file_path)
             .first_or_octet_stream()
             .to_string();
         let data_uri = format!("data:{};base64,{}", mime, STANDARD.encode(&data));
@@ -161,5 +181,48 @@ impl MediaSession for MprisSession {
         set_cached_album_art(&song_id, data_uri.clone());
 
         Some(data_uri)
+    }
+}
+
+/// 将 MPRIS 的 `mpris:artUrl` 转换为本地路径。
+///
+/// 播放器给出的通常是 `file://` URL，路径部分按 RFC 3986 做百分号编码
+/// （空格、非 ASCII 字符等），必须先解码，否则 `std::fs::read` 会失败。
+fn file_url_to_path(url: &str) -> Option<PathBuf> {
+    if let Ok(parsed) = url::Url::parse(url)
+        && let Ok(path) = parsed.to_file_path()
+    {
+        return Some(path);
+    }
+
+    // 兼容少数直接提供绝对路径而非 URL 的播放器。
+    let path = PathBuf::from(url);
+    path.is_absolute().then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_url_to_path;
+    use std::path::PathBuf;
+
+    #[test]
+    fn decodes_percent_encoded_file_urls() {
+        assert_eq!(
+            file_url_to_path("file:///tmp/%E5%B0%81%E9%9D%A2/a%20b.jpg"),
+            Some(PathBuf::from("/tmp/封面/a b.jpg"))
+        );
+    }
+
+    #[test]
+    fn accepts_plain_absolute_paths() {
+        assert_eq!(
+            file_url_to_path("/tmp/cover.jpg"),
+            Some(PathBuf::from("/tmp/cover.jpg"))
+        );
+    }
+
+    #[test]
+    fn rejects_remote_urls() {
+        assert_eq!(file_url_to_path("https://example.com/cover.jpg"), None);
     }
 }

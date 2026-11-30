@@ -39,6 +39,8 @@ toml = "0.8"
 warp = { version = "0.4", features = ["server"] }
 chrono = "0.4"
 named-lock = "0.4"
+# Linux 上自行安装 deb/rpm 更新包时用于创建私有的临时目录。
+tempfile = "3"
 
 # 9.x 修复 zip 的三条路径处理公告；仅启用解压所需的 deflate。
 zip = { version = "9.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
