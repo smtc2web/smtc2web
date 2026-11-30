@@ -176,7 +176,6 @@ jobs:
             echo "::error::无效的版本标签: $TAG"
             exit 1
           fi
-          VERSION="${TAG#v}"
 
           if [ -z "$R2_BUCKET" ]; then
             echo "::error::R2_BUCKET is empty, set repository variable or secret R2_BUCKET"
@@ -189,7 +188,7 @@ jobs:
           const manifest = JSON.parse(fs.readFileSync(path, 'utf-8'));
           for (const key of Object.keys(manifest.platforms)) {
             const url = manifest.platforms[key].url;
-            manifest.platforms[key].url = '$R2_URL/$VERSION/' + url.substring(url.lastIndexOf('/') + 1);
+            manifest.platforms[key].url = '$R2_URL/$TAG/' + url.substring(url.lastIndexOf('/') + 1);
           }
           fs.writeFileSync(path, JSON.stringify(manifest, null, 2));
           "
@@ -208,7 +207,7 @@ jobs:
             if [ "$name" = "latest.json" ]; then
               key="$name"
             else
-              key="$VERSION/$name"
+              key="$TAG/$name"
             fi
             # 固定版本，避免在持有 Cloudflare 凭据的发布任务中执行未固定的 latest 包。
             npx --yes wrangler@4.153.0 r2 object put "$R2_BUCKET/$key" --file="$f" --content-type="$ct" --remote
