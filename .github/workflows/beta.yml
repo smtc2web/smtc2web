@@ -1,0 +1,98 @@
+name: "Beta"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要重建 latest.json 的已有版本标签（例如 v0.7.3）"
+        required: true
+        type: string
+  push:
+    tags:
+      - v*.*.*
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    # 手动触发仅用于重建 latest.json，不重复构建安装包。
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: "windows-latest"
+            target: "x86_64-pc-windows-msvc"
+          - platform: "windows-latest"
+            target: "aarch64-pc-windows-msvc"
+          - platform: "ubuntu-latest"
+            target: "x86_64-unknown-linux-gnu"
+          - platform: "ubuntu-24.04-arm"
+            target: "aarch64-unknown-linux-gnu"
+          # - platform: "ubuntu-latest"
+          #   target: "riscv64gc-unknown-linux-gnu"
+          # - platform: "ubuntu-latest"
+          #   target: "loongarch64-unknown-linux-gnu"
+
+    runs-on: ${{ matrix.platform }}
+    outputs:
+      build-target: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+
+      - name: install dependencies (ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt update
+          sudo apt install libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libfuse2
+
+      - name: setup mise
+        uses: jdx/mise-action@v5
+
+      - name: install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: install cargo-about (license list for bundle)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+
+      - name: install target
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: install frontend dependencies
+        run: pnpm install
+
+      - name: build frontend
+        run: pnpm build
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "v__VERSION__"
+          releaseDraft: false
+          prerelease: true
+          releaseBody: "See Changelog from Blog: https://smtc2web.org/posts/v__VERSION__"
+          args: --target ${{ matrix.target }}
