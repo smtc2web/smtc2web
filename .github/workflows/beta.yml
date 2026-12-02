@@ -20,15 +20,14 @@ permissions:
   contents: write
 
 jobs:
-  # 守卫：分支推送和正式标签不发构建；只放行指向真实预发布 Release 的标签。
+  # 守卫：分支推送和正式标签不发构建；
+  # 首次推送新标签时 Release 可能还没建好，所以只校验标签格式（+ / - 预发布后缀）。
   guard:
     runs-on: ubuntu-latest
     outputs:
       is_prerelease: ${{ steps.check.outputs.is_prerelease }}
     steps:
       - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then
             echo "分支推送（$GITHUB_REF），跳过 Beta 构建"
@@ -36,15 +35,9 @@ jobs:
             exit 0
           fi
           TAG="$GITHUB_REF_NAME"
+          # 标签必须形如 v1.2.3+beta.1 / v1.2.3-beta.1 / v1.2.3-rc.1
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[+-] ]]; then
             echo "非预发布标签: $TAG，跳过 Beta 构建"
-            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # 只有已存在的预发布 Release 才继续构建，正式 Release 一律不处理
-          PRE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease 2>/dev/null || echo missing)"
-          if [[ "$PRE" != "true" ]]; then
-            echo "标签 $TAG 没有对应的预发布 Release（$PRE），跳过 Beta 构建"
             echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
