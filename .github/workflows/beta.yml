@@ -9,7 +9,7 @@ on:
         type: string
   push:
     tags:
-      - v*.*.*-beta.*
+      - v*.*.*+beta.*
 
 permissions:
   contents: write
