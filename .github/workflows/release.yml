@@ -9,10 +9,10 @@ on:
         type: string
   push:
     tags:
-      # GitHub 标签通配不能反向排除，用 [a-z]+ 让正式标签与预发布标签
-      # （v1.2.3+beta.1 / v1.2.3-rc.1）互斥，预发布统一由 beta.yml 处理。
-      - v[0-9]+.[0-9]+.[0-9]+
-      - "!v[0-9]+.[0-9]+.[0-9]+[+-]*"
+      # 注意：GitHub 标签通配中 + 是特殊字符，!v*[+-]* 这类反向排除写法会让整个
+      # 工作流解析失败（每次推送都记录 0 秒的 workflow file issue）。
+      # 这里用解析安全的正向匹配，再由下面 job 的 if 排除带 + / - 的预发布标签。
+      - v*.*.*
 
 permissions:
   contents: write
@@ -21,6 +21,7 @@ jobs:
   publish-tauri:
     # 手动触发仅用于重建 latest.json，不重复构建安装包。
     # 预发布标签（含 + / - 后缀）一律交给 beta.yml，这里再次兜底排除。
+    # 跳过时 job 直接不运行，不会出现在运行记录里报红。
     if: >-
       github.event_name == 'push' &&
       github.ref_type == 'tag' &&
