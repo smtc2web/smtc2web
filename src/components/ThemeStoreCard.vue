@@ -11,6 +11,10 @@
       <div v-else class="store-card__placeholder">
         <font-awesome-icon icon="image" />
       </div>
+      <span v-if="theme.source_name" class="store-card__source">
+        <font-awesome-icon icon="store" />
+        {{ theme.source_name }}
+      </span>
       <div v-if="installing" class="store-card__installing">
         <font-awesome-icon icon="spinner" spin />
         <span>{{ t('store.card.installing') }}</span>
@@ -109,9 +113,32 @@ const { t } = useI18n();
   color: var(--ui-text-disabled);
 }
 
+.store-card__source {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(4px);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 .store-card__installing {
   position: absolute;
   inset: 0;
+  z-index: 2;
   background: rgba(0, 0, 0, 0.6);
   color: white;
   display: flex;

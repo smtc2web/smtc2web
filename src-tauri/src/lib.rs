@@ -600,6 +600,9 @@ struct ConfigDto {
     minimize_to_tray: bool,
     lightweight_mode: bool,
     font_family: String,
+    /// 自定义主题商店源；旧版前端不传该字段时保持为空。
+    #[serde(default)]
+    store_sources: Vec<config::StoreSource>,
 }
 
 #[tauri::command]
@@ -616,6 +619,7 @@ async fn get_config() -> Result<ConfigDto, String> {
         minimize_to_tray: config.minimize_to_tray,
         lightweight_mode: config.lightweight_mode,
         font_family: config.font_family.clone(),
+        store_sources: config.store_sources.clone(),
     })
 }
 
@@ -660,6 +664,7 @@ async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
             config.minimize_to_tray = config_dto.minimize_to_tray;
             config.lightweight_mode = config_dto.lightweight_mode;
             config.font_family = config_dto.font_family.clone();
+            config.store_sources = config_dto.store_sources.clone();
 
             config.save().map_err(|e| e.to_string())?;
             (

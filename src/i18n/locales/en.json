@@ -126,7 +126,8 @@
     "success": "Success",
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "delete": "Delete"
+    "delete": "Delete",
+    "close": "Close"
   },
   "titlebar": {
     "minimize": "Minimize",
@@ -160,19 +161,40 @@
   "store": {
     "title": "Theme Store",
     "description": "Browse community-made smtc2web themes and install them with one click.",
+    "sources": {
+      "label": "Sources",
+      "all": "All sources",
+      "official": "Official",
+      "manage": "Manage sources",
+      "title": "Manage Store Sources",
+      "hint": "The official source is built in. You can add multiple HTTPS sources compatible with the smtc2web theme store API.",
+      "addTitle": "Add a source",
+      "name": "Name",
+      "namePlaceholder": "e.g. My Theme Store",
+      "url": "URL",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "Add",
+      "delete": "Delete",
+      "errors": {
+        "invalidName": "Please enter a source name",
+        "invalidUrl": "Please enter a valid HTTPS URL",
+        "duplicate": "This source already exists",
+        "saveFailed": "Failed to save store sources"
+      }
+    },
     "search": {
-      "placeholder": "Search themes by name, description, or author…",
+      "placeholder": "Search theme name, description or author…",
       "btn": "Search"
     },
     "tags": {
       "all": "All"
     },
     "sort": {
-      "newest": "Recently Updated",
-      "popular": "Most Downloaded",
-      "name": "Name"
+      "newest": "Recently updated",
+      "popular": "Most downloaded",
+      "name": "By name"
     },
-    "empty": "No themes found matching your criteria",
+    "empty": "No matching themes found",
     "pager": {
       "prev": "Previous",
       "next": "Next",
@@ -184,6 +206,7 @@
     },
     "detail": {
       "noScreenshot": "No screenshot available",
+      "source": "Source: {name}",
       "viewRepo": "View Source Repository",
       "versions": "Version History",
       "version": "Version",
@@ -195,9 +218,9 @@
       "installed": "Installed",
       "installFailed": "Install Failed"
     },
-    "installSuccess": "Theme installed! Switch to it in the Themes page.",
-    "installError": "Installation failed: {message}",
-    "loadError": "Failed to load theme store: {message}"
+    "installSuccess": "Theme installed! Switch to it on the \"Themes\" page.",
+    "installError": "Install failed: {message}",
+    "loadError": "Failed to load the theme store: {message}"
   },
   "quickStart": {
     "title": "Quick start",

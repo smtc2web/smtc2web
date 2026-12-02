@@ -98,7 +98,9 @@ onMounted(() => { initWindow(); });
     align-items: center;
     gap: 8px;
     padding-left: 12px;
-    flex-shrink: 0;
+    /* 与右侧窗口控制按钮等宽，保证中间导航在整条标题栏中真正居中 */
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 .titlebar-icon {
@@ -118,8 +120,8 @@ onMounted(() => { initWindow(); });
     display: flex;
     align-items: center;
     gap: 4px;
-    margin-left: 16px;
     height: 100%;
+    flex-shrink: 0;
     -webkit-app-region: no-drag;
 }
 
@@ -164,7 +166,9 @@ onMounted(() => { initWindow(); });
 .titlebar-controls {
     display: flex;
     height: 100%;
-    margin-left: auto;
+    flex: 1 1 0;
+    justify-content: flex-end;
+    min-width: 0;
     -webkit-app-region: no-drag;
 }
 
@@ -196,7 +200,6 @@ onMounted(() => { initWindow(); });
     }
 
     .titlebar-tabs {
-        margin-left: 8px;
         gap: 0;
     }
 

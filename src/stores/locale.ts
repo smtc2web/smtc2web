@@ -6,7 +6,7 @@ import { loadLocaleMessages } from '@/i18n'
 import { hasTauri, tauriInvoke } from '@/utils'
 
 export const useLocaleStore = defineStore('locale', () => {
-  const { locale: i18nLocale } = useI18n()
+  const { locale: i18nLocale } = useI18n({ useScope: 'global' })
   const configStore = useConfigStore()
   
   // 支持的语言列表

@@ -1,7 +1,9 @@
 {
   "nav": {
     "themes": "テーマ",
-    "settings": "設定"
+    "settings": "設定",
+    "store": "ストア",
+    "about": "このアプリについて"
   },
   "themes": {
     "title": "テーマ一覧",
@@ -109,7 +111,8 @@
     "success": "成功",
     "cancel": "キャンセル",
     "confirm": "確認",
-    "delete": "削除"
+    "delete": "削除",
+    "close": "閉じる"
   },
   "titlebar": {
     "minimize": "最小化",
@@ -173,6 +176,85 @@
         "tip1": "曲を再生するとトラック情報が自動的に読み取られます",
         "tip2": "テーマはホットスイッチでき、画面はすぐに更新されます",
         "tip3": "ポート、待受アドレス、プロセスフィルターは「設定」で変更できます"
+      }
+    }
+  },
+  "about": {
+    "title": "このアプリについて",
+    "version": "バージョン",
+    "description": "Windows SMTC / Linux MPRIS のメディア情報をリアルタイムでブラウザに同期します。OBS のブラウザソースなどに最適です。",
+    "links": {
+      "github": "GitHub リポジトリ",
+      "website": "公式サイト",
+      "store": "テーマストア",
+      "docs": "ビルドドキュメント"
+    },
+    "quickStart": "クイックスタートをもう一度見る",
+    "quickStartDesc": "3 ステップの OBS 設定ガイドを再生します",
+    "license": "このプロジェクトは MIT ライセンスで公開されています。",
+    "copyright": "© {year} smtc2web contributors"
+  },
+  "store": {
+    "title": "テーマストア",
+    "description": "コミュニティ製の smtc2web テーマを閲覧し、ワンクリックでインストールできます。",
+    "search": {
+      "placeholder": "テーマ名・説明・作者で検索…",
+      "btn": "検索"
+    },
+    "tags": {
+      "all": "すべて"
+    },
+    "sort": {
+      "newest": "更新が新しい順",
+      "popular": "ダウンロードが多い順",
+      "name": "名前順"
+    },
+    "empty": "条件に一致するテーマがありません",
+    "pager": {
+      "prev": "前へ",
+      "next": "次へ",
+      "info": "{current} / {total} ページ（全 {count} 件）"
+    },
+    "card": {
+      "installing": "インストール中…",
+      "downloads": "ダウンロード数"
+    },
+    "detail": {
+      "noScreenshot": "プレビュー画像はありません",
+      "viewRepo": "ソースリポジトリを見る",
+      "versions": "バージョン履歴",
+      "version": "バージョン",
+      "size": "サイズ",
+      "date": "日付",
+      "install": "ダウンロードしてインストール",
+      "downloading": "ダウンロード中…",
+      "installing": "インストール中…",
+      "installed": "インストール済み",
+      "installFailed": "インストールに失敗しました",
+      "source": "ソース：{name}"
+    },
+    "installSuccess": "テーマをインストールしました。「テーマ」ページで切り替えて使用してください。",
+    "installError": "インストールに失敗しました：{message}",
+    "loadError": "テーマストアの読み込みに失敗しました：{message}",
+    "sources": {
+      "label": "ソース",
+      "all": "すべてのストア",
+      "official": "公式",
+      "manage": "ストアを管理",
+      "title": "ストアソースの管理",
+      "hint": "公式ソースは組み込みです。smtc2web テーマストア API に対応した HTTPS ソースを複数追加できます。",
+      "addTitle": "ストアソースを追加",
+      "name": "名前",
+      "namePlaceholder": "例：マイテーマストア",
+      "url": "URL",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "追加",
+      "delete": "削除",
+      "errors": {
+        "invalidName": "ストアソースの名前を入力してください",
+        "invalidUrl": "有効な HTTPS URL を入力してください",
+        "duplicate": "このストアソースは既に存在します",
+        "saveFailed": "ストアソースの保存に失敗しました"
       }
     }
   }

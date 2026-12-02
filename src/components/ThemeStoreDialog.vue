@@ -49,6 +49,10 @@
                 {{ detail.theme.description }}
               </p>
               <div class="detail-meta">
+                <span v-if="detail.theme.source_name" class="detail-source">
+                  <font-awesome-icon icon="store" />
+                  {{ t('store.detail.source', { name: detail.theme.source_name }) }}
+                </span>
                 <span class="detail-author">
                   <img
                     v-if="detail.theme.author.avatar_url"
@@ -314,10 +318,19 @@ function handleInstalled(_folderName: string) {
   border-radius: 50%;
 }
 
-.detail-downloads {
+.detail-downloads,
+.detail-source {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.detail-source {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ui-bg-secondary);
+  color: var(--ui-text-secondary);
+  font-size: 12px;
 }
 
 .detail-tags {

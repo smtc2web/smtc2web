@@ -126,7 +126,8 @@
     "success": "成功",
     "cancel": "取消",
     "confirm": "确认",
-    "delete": "删除"
+    "delete": "删除",
+    "close": "关闭"
   },
   "titlebar": {
     "minimize": "最小化",
@@ -160,6 +161,27 @@
   "store": {
     "title": "主题商店",
     "description": "浏览社区制作的 smtc2web 主题，一键下载安装。",
+    "sources": {
+      "label": "商店源",
+      "all": "全部商店源",
+      "official": "官方",
+      "manage": "管理商店源",
+      "title": "管理商店源",
+      "hint": "官方源内置；你也可以添加多个兼容 smtc2web 主题商店接口的 HTTPS 源。",
+      "addTitle": "添加商店源",
+      "name": "名称",
+      "namePlaceholder": "例如：我的主题商店",
+      "url": "地址",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "添加",
+      "delete": "删除",
+      "errors": {
+        "invalidName": "请填写商店源名称",
+        "invalidUrl": "请输入有效的 HTTPS 地址",
+        "duplicate": "该商店源已存在",
+        "saveFailed": "保存商店源失败"
+      }
+    },
     "search": {
       "placeholder": "搜索主题名称、描述或作者…",
       "btn": "搜索"
@@ -184,6 +206,7 @@
     },
     "detail": {
       "noScreenshot": "暂无预览图",
+      "source": "来源：{name}",
       "viewRepo": "查看源码仓库",
       "versions": "版本历史",
       "version": "版本",

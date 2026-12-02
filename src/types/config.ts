@@ -1,3 +1,5 @@
+import type { StoreSourceConfig } from "./store";
+
 export interface AppConfig {
   server_port: number;
   address: string;
@@ -12,4 +14,6 @@ export interface AppConfig {
   lightweight_mode: boolean;
   /** 主题 overlay 使用的字体 */
   font_family: string;
+  /** 用户自定义的主题商店源 */
+  store_sources: StoreSourceConfig[];
 }

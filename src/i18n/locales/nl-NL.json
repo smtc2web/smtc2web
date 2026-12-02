@@ -1,7 +1,9 @@
 {
   "nav": {
     "themes": "Thema's",
-    "settings": "Instellingen"
+    "settings": "Instellingen",
+    "store": "Store",
+    "about": "Over"
   },
   "themes": {
     "title": "Themalijst",
@@ -109,7 +111,8 @@
     "success": "Succes",
     "cancel": "Annuleren",
     "confirm": "Bevestigen",
-    "delete": "Verwijderen"
+    "delete": "Verwijderen",
+    "close": "Sluiten"
   },
   "titlebar": {
     "minimize": "Minimaliseren",
@@ -173,6 +176,85 @@
         "tip1": "Trackinformatie wordt automatisch gelezen tijdens het afspelen",
         "tip2": "Thema's wisselen live en de uitvoer wordt direct vernieuwd",
         "tip3": "Poort, luisteradres en procesfilter wijzigt u in 'Instellingen'"
+      }
+    }
+  },
+  "about": {
+    "title": "Over",
+    "version": "Versie",
+    "description": "Synchroniseert media-informatie van Windows SMTC / Linux MPRIS realtime naar je browser — ideaal voor OBS-browserbronnen.",
+    "links": {
+      "github": "GitHub-repository",
+      "website": "Officiële website",
+      "store": "Thema's winkel",
+      "docs": "Builddocumentatie"
+    },
+    "quickStart": "Snelstart opnieuw bekijken",
+    "quickStartDesc": "Speel de OBS-instelgids van drie stappen opnieuw af",
+    "license": "Dit project is uitgebracht onder de MIT-licentie.",
+    "copyright": "© {year} smtc2web contributors"
+  },
+  "store": {
+    "title": "Thema's winkel",
+    "description": "Blader door door de community gemaakte smtc2web-thema's en installeer ze met één klik.",
+    "search": {
+      "placeholder": "Zoek op naam, beschrijving of auteur…",
+      "btn": "Zoeken"
+    },
+    "tags": {
+      "all": "Alles"
+    },
+    "sort": {
+      "newest": "Nieuwste",
+      "popular": "Meest gedownload",
+      "name": "Op naam"
+    },
+    "empty": "Geen passende thema's gevonden",
+    "pager": {
+      "prev": "Vorige",
+      "next": "Volgende",
+      "info": "Pagina {current} van {total} ({count} thema's)"
+    },
+    "card": {
+      "installing": "Bezig met installeren…",
+      "downloads": "Downloads"
+    },
+    "detail": {
+      "noScreenshot": "Geen voorbeeld beschikbaar",
+      "viewRepo": "Bronrepository bekijken",
+      "versions": "Versiegeschiedenis",
+      "version": "Versie",
+      "size": "Grootte",
+      "date": "Datum",
+      "install": "Downloaden en installeren",
+      "downloading": "Bezig met downloaden…",
+      "installing": "Bezig met installeren…",
+      "installed": "Geïnstalleerd",
+      "installFailed": "Installatie mislukt",
+      "source": "Bron: {name}"
+    },
+    "installSuccess": "Thema geïnstalleerd! Ga naar de pagina ‘Thema's’ om het te gebruiken.",
+    "installError": "Installatie mislukt: {message}",
+    "loadError": "Laden van de themawinkel mislukt: {message}",
+    "sources": {
+      "label": "Bronnen",
+      "all": "Alle bronnen",
+      "official": "Officieel",
+      "manage": "Bronnen beheren",
+      "title": "Winkelbronnen beheren",
+      "hint": "De officiële bron is ingebouwd. Je kunt meerdere HTTPS-bronnen toevoegen die compatibel zijn met de smtc2web-themawinkel-API.",
+      "addTitle": "Bron toevoegen",
+      "name": "Naam",
+      "namePlaceholder": "bijv. Mijn themawinkel",
+      "url": "Adres",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "Toevoegen",
+      "delete": "Verwijderen",
+      "errors": {
+        "invalidName": "Voer een naam voor de bron in",
+        "invalidUrl": "Voer een geldig HTTPS-adres in",
+        "duplicate": "Deze bron bestaat al",
+        "saveFailed": "Opslaan van winkelbronnen mislukt"
       }
     }
   }
