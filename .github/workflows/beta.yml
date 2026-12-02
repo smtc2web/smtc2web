@@ -9,7 +9,10 @@ on:
         type: string
   push:
     tags:
+      # 只匹配带预发布后缀的标签；分支推送（包括名为 beta 的分支）不会触发。
       - v*.*.*+beta.*
+      - v*.*.*-beta.*
+      - v*.*.*-rc.*
 
 permissions:
   contents: write
@@ -90,9 +93,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
-          tagName: v__VERSION__
-          releaseName: "v__VERSION__"
+          # 使用完整标签（含 +beta.1）：直接复用已推送的预发布 Release，
+          # 不用 v__VERSION__ 重新定位版本，避免预发布被当成正式版。
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ github.ref_name }}
           releaseDraft: false
           prerelease: true
           releaseBody: "See Changelog from Blog: https://smtc2web.org/posts/v__VERSION__"
+          # 预发布不写入更新器清单，避免被当成最新正式版本推送。
+          includeUpdaterJson: false
           args: --target ${{ matrix.target }}
