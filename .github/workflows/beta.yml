@@ -9,20 +9,52 @@ on:
         type: string
   push:
     tags:
-      # 只匹配带预发布后缀的标签；分支推送（包括名为 beta 的分支）不会触发。
-      # 注意：GitHub 的标签通配把 + 当作特殊字符（会被当成 “前一个元素一次或多次”），
-      # 且字符类里的 + 也无法表示字面量 +，写 v*.*.*+beta.* 会让整个工作流解析失败。
-      # 因此这里用 ? 占位匹配分隔符（覆盖 +beta / -beta / +rc 等），真正的预发布判定交给下面的 guard。
-      - v*.*.*?beta.*
-      - v*.*.*?rc.*
+      # 注意：GitHub 标签通配把 + 当作特殊字符，v*.*.*+beta.* 或 v*.*.*[+]beta.*
+      # 都会让整个工作流解析失败（分支推送必现 workflow file issue）。
+      # 这里用解析安全的宽匹配，再由 guard 只放行指向真实预发布 Release 的标签。
+      - v*.*.*-**beta**
+      - v*.*.*-**rc**
+      - v*
 
 permissions:
   contents: write
 
 jobs:
+  # 守卫：分支推送和正式标签不发构建；只放行指向真实预发布 Release 的标签。
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      is_prerelease: ${{ steps.check.outputs.is_prerelease }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "分支推送（$GITHUB_REF），跳过 Beta 构建"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TAG="$GITHUB_REF_NAME"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[+-] ]]; then
+            echo "非预发布标签: $TAG，跳过 Beta 构建"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 只有已存在的预发布 Release 才继续构建，正式 Release 一律不处理
+          PRE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease 2>/dev/null || echo missing)"
+          if [[ "$PRE" != "true" ]]; then
+            echo "标签 $TAG 没有对应的预发布 Release（$PRE），跳过 Beta 构建"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "预发布标签: $TAG"
+          echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+
   publish-tauri:
+    needs: guard
     # 手动触发仅用于重建 latest.json，不重复构建安装包。
-    if: github.event_name == 'push'
+    if: ${{ needs.guard.outputs.is_prerelease == 'true' && github.event_name == 'push' }}
     permissions:
       contents: write
     strategy:
