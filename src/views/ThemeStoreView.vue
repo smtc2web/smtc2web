@@ -21,27 +21,25 @@
 
     <!-- 工具栏：标签筛选 + 商店源 + 排序 -->
     <div class="store-toolbar">
-      <div class="store-tags">
-        <button
-          type="button"
-          class="chip"
-          :class="{ active: !filters.tag }"
-          @click="store.setTag('')"
-        >
+      <ToggleGroupRoot
+        type="single"
+        class="store-tags"
+        :model-value="filters.tag || ALL_TAGS"
+        @update:model-value="onTagChange"
+      >
+        <ToggleGroupItem :value="ALL_TAGS" class="chip">
           {{ t('store.tags.all') }}
-        </button>
-        <button
+        </ToggleGroupItem>
+        <ToggleGroupItem
           v-for="item in tags"
           :key="item.tag"
-          type="button"
+          :value="item.tag"
           class="chip"
-          :class="{ active: filters.tag === item.tag }"
-          @click="store.setTag(item.tag)"
         >
           {{ item.tag }}
           <span class="chip-count">{{ item.count }}</span>
-        </button>
-      </div>
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
       <div class="store-toolbar__actions">
         <div class="store-source-select">
           <font-awesome-icon icon="store" class="store-source-select__icon" />
@@ -78,14 +76,15 @@
               </SelectContent>
             </SelectPortal>
           </SelectRoot>
-          <button
-            type="button"
-            class="store-source-select__manage"
-            :title="t('store.sources.manage')"
-            @click="sourcesDialogVisible = true"
-          >
-            <font-awesome-icon icon="gear" />
-          </button>
+          <AppTooltip :content="t('store.sources.manage')">
+            <button
+              type="button"
+              class="store-source-select__manage"
+              @click="sourcesDialogVisible = true"
+            >
+              <font-awesome-icon icon="gear" />
+            </button>
+          </AppTooltip>
         </div>
         <SelectRoot :model-value="filters.sort" @update:model-value="onSortChange">
           <SelectTrigger class="store-sort">
@@ -202,6 +201,8 @@ import {
   SelectRoot,
   SelectTrigger,
   SelectViewport,
+  ToggleGroupItem,
+  ToggleGroupRoot,
 } from "reka-ui";
 import { useThemeStorePage } from "@/stores/themeStorePage";
 import { useStoreSources } from "@/stores/storeSources";
@@ -209,6 +210,7 @@ import { useToastStore } from "@/stores/toast";
 import ThemeStoreCard from "@/components/ThemeStoreCard.vue";
 import ThemeStoreDialog from "@/components/ThemeStoreDialog.vue";
 import StoreSourcesDialog from "@/components/StoreSourcesDialog.vue";
+import AppTooltip from "@/components/AppTooltip.vue";
 import type { ThemeSummary } from "@/types/store";
 
 const { t } = useI18n();
@@ -232,6 +234,7 @@ const {
 const { sources } = storeToRefs(sourceStore);
 
 const searchInput = ref(filters.value.q || "");
+const ALL_TAGS = "__all__";
 const sourcesDialogVisible = ref(false);
 // 离开页面时 reset 会修改被 watch 的状态，避免再触发一轮网络请求。
 let leaving = false;
@@ -249,6 +252,11 @@ const currentSortLabel = computed(
         "store.sort.newest",
     ),
 );
+
+function onTagChange(value: unknown) {
+  if (typeof value !== "string") return;
+  store.setTag(value === ALL_TAGS ? "" : value);
+}
 
 function onSortChange(value: unknown) {
   if (typeof value === "string") store.setSort(value);
@@ -484,7 +492,7 @@ onBeforeUnmount(() => {
   color: var(--ui-text-primary);
 }
 
-.chip.active {
+.chip[data-state='on'] {
   border-color: var(--ui-accent);
   color: var(--ui-text-primary);
   background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-bg-secondary));

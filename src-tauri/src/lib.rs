@@ -833,14 +833,169 @@ async fn window_minimize(window: tauri::WebviewWindow) -> Result<(), String> {
     window.minimize().map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-async fn window_toggle_maximize(window: tauri::WebviewWindow) -> Result<(), String> {
-    let maximized = window.is_maximized().map_err(|e| e.to_string())?;
-    if maximized {
-        window.unmaximize().map_err(|e| e.to_string())
-    } else {
-        window.maximize().map_err(|e| e.to_string())
+/// 自定义窗口最大化动画使用的物理像素边界。
+#[derive(Clone, Copy)]
+struct WindowBounds {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+impl WindowBounds {
+    fn from_window<R: Runtime>(window: &WebviewWindow<R>) -> Result<Self, String> {
+        let position = window.outer_position().map_err(|e| e.to_string())?;
+        let size = window.inner_size().map_err(|e| e.to_string())?;
+        Ok(Self {
+            x: position.x,
+            y: position.y,
+            width: size.width.max(1),
+            height: size.height.max(1),
+        })
     }
+}
+
+/// 自定义最大化前的窗口边界；Some 表示当前处于自定义最大化状态。
+static WINDOW_RESTORE_BOUNDS: std::sync::LazyLock<Mutex<Option<WindowBounds>>> =
+    std::sync::LazyLock::new(|| Mutex::new(None));
+
+/// 防止连续点击最大化按钮时叠加多段动画。
+static WINDOW_MAXIMIZE_ANIMATING: AtomicBool = AtomicBool::new(false);
+
+const WINDOW_ANIM_MS: u64 = 220;
+const WINDOW_ANIM_FRAME_MS: u64 = 16;
+
+fn ease_out_cubic(t: f64) -> f64 {
+    1.0 - (1.0 - t).powi(3)
+}
+
+fn lerp_i32(from: i32, to: i32, t: f64) -> i32 {
+    (from as f64 + (to as f64 - from as f64) * t).round() as i32
+}
+
+fn lerp_u32(from: u32, to: u32, t: f64) -> u32 {
+    (from as f64 + (to as f64 - from as f64) * t)
+        .round()
+        .max(1.0) as u32
+}
+
+async fn animate_window_bounds<R: Runtime>(
+    window: &WebviewWindow<R>,
+    from: WindowBounds,
+    to: WindowBounds,
+) -> Result<(), String> {
+    let frames = (WINDOW_ANIM_MS / WINDOW_ANIM_FRAME_MS).max(1);
+    for frame in 1..=frames {
+        let progress = ease_out_cubic(frame as f64 / frames as f64);
+        let bounds = WindowBounds {
+            x: lerp_i32(from.x, to.x, progress),
+            y: lerp_i32(from.y, to.y, progress),
+            width: lerp_u32(from.width, to.width, progress),
+            height: lerp_u32(from.height, to.height, progress),
+        };
+        let _ = window.set_position(tauri::PhysicalPosition::new(bounds.x, bounds.y));
+        let _ = window.set_size(tauri::PhysicalSize::new(bounds.width, bounds.height));
+        if frame < frames {
+            tokio::time::sleep(Duration::from_millis(WINDOW_ANIM_FRAME_MS)).await;
+        }
+    }
+
+    window
+        .set_position(tauri::PhysicalPosition::new(to.x, to.y))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_size(tauri::PhysicalSize::new(to.width, to.height))
+        .map_err(|e| e.to_string())
+}
+
+/// Wayland 不允许客户端设置窗口位置，最大化动画退化为系统原生行为。
+fn can_animate_window_bounds() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var_os("WAYLAND_DISPLAY").is_none()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
+fn maximized_window_bounds<R: Runtime>(window: &WebviewWindow<R>) -> Result<WindowBounds, String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "无法获取当前显示器".to_string())?;
+    let work_area = monitor.work_area();
+    let outer = window.outer_size().map_err(|e| e.to_string())?;
+    let inner = window.inner_size().map_err(|e| e.to_string())?;
+    let inset_width = outer.width.saturating_sub(inner.width);
+    let inset_height = outer.height.saturating_sub(inner.height);
+    Ok(WindowBounds {
+        x: work_area.position.x,
+        y: work_area.position.y,
+        width: work_area.size.width.saturating_sub(inset_width).max(1),
+        height: work_area.size.height.saturating_sub(inset_height).max(1),
+    })
+}
+
+fn clear_window_restore_bounds() {
+    if let Ok(mut bounds) = WINDOW_RESTORE_BOUNDS.lock() {
+        *bounds = None;
+    }
+}
+
+fn is_custom_maximized() -> bool {
+    WINDOW_RESTORE_BOUNDS
+        .lock()
+        .map(|bounds| bounds.is_some())
+        .unwrap_or(false)
+}
+
+fn window_maximized_state<R: Runtime>(window: &WebviewWindow<R>) -> Result<bool, String> {
+    Ok(window.is_maximized().map_err(|e| e.to_string())? || is_custom_maximized())
+}
+
+#[tauri::command]
+async fn window_toggle_maximize(window: tauri::WebviewWindow) -> Result<bool, String> {
+    if WINDOW_MAXIMIZE_ANIMATING.swap(true, Ordering::SeqCst) {
+        return window_maximized_state(&window);
+    }
+
+    let result = async {
+        // 系统原生最大化（双击标题栏、Win+Up、任务栏菜单）直接还原，
+        // 避免自定义状态和系统状态互相覆盖。
+        if window.is_maximized().map_err(|e| e.to_string())? {
+            window.unmaximize().map_err(|e| e.to_string())?;
+            clear_window_restore_bounds();
+            return Ok(false);
+        }
+
+        if let Some(restore_bounds) = WINDOW_RESTORE_BOUNDS.lock().ok().and_then(|bounds| *bounds) {
+            if can_animate_window_bounds() {
+                let from = WindowBounds::from_window(&window)?;
+                animate_window_bounds(&window, from, restore_bounds).await?;
+            }
+            clear_window_restore_bounds();
+            return Ok(false);
+        }
+
+        if !can_animate_window_bounds() {
+            window.maximize().map_err(|e| e.to_string())?;
+            return Ok(true);
+        }
+
+        let from = WindowBounds::from_window(&window)?;
+        let target = maximized_window_bounds(&window)?;
+        if let Ok(mut bounds) = WINDOW_RESTORE_BOUNDS.lock() {
+            *bounds = Some(from);
+        }
+        animate_window_bounds(&window, from, target).await?;
+        Ok(true)
+    }
+    .await;
+
+    WINDOW_MAXIMIZE_ANIMATING.store(false, Ordering::SeqCst);
+    result
 }
 
 #[tauri::command]
@@ -850,7 +1005,7 @@ async fn window_close(window: tauri::WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 async fn window_is_maximized(window: tauri::WebviewWindow) -> Result<bool, String> {
-    window.is_maximized().map_err(|e| e.to_string())
+    window_maximized_state(&window)
 }
 
 #[tauri::command]
@@ -1036,6 +1191,8 @@ fn attach_close_behavior<R: Runtime>(window: &WebviewWindow<R>) {
             if !lightweight {
                 api.prevent_close();
                 let _ = window_clone.hide();
+            } else {
+                clear_window_restore_bounds();
             }
         }
     });
@@ -1088,6 +1245,10 @@ pub fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
         log_error!("找不到主窗口配置，无法重建窗口");
         return;
     };
+
+    // 轻量模式销毁后重建的是全新窗口，旧的自定义最大化状态必须丢弃。
+    clear_window_restore_bounds();
+    WINDOW_MAXIMIZE_ANIMATING.store(false, Ordering::SeqCst);
 
     match WebviewWindowBuilder::from_config(app, &config).and_then(|b| b.build()) {
         Ok(window) => {

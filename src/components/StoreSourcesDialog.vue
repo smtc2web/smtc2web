@@ -20,15 +20,18 @@
               </span>
               <span class="source-item__url">{{ source.url }}</span>
             </div>
-            <button
+            <AppTooltip
               v-if="!source.builtin"
-              class="source-item__remove"
-              :disabled="saving"
-              :title="t('store.sources.delete')"
-              @click="handleRemove(source.id)"
+              :content="t('store.sources.delete')"
             >
-              <font-awesome-icon icon="trash" />
-            </button>
+              <button
+                class="source-item__remove"
+                :disabled="saving"
+                @click="handleRemove(source.id)"
+              >
+                <font-awesome-icon icon="trash" />
+              </button>
+            </AppTooltip>
           </li>
         </ul>
 
@@ -97,6 +100,7 @@ import {
   DialogTitle,
 } from "reka-ui";
 import { useStoreSources } from "@/stores/storeSources";
+import AppTooltip from "@/components/AppTooltip.vue";
 
 interface Props {
   visible: boolean;

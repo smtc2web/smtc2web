@@ -1,30 +1,33 @@
 <template>
-    <div class="app-shell">
-        <TitleBar />
-        <main class="page">
-            <RouterView v-slot="{ Component, route }">
-                <Transition :name="pageTransition" mode="out-in">
-                    <component :is="Component" :key="route.path" />
-                </Transition>
-            </RouterView>
-        </main>
-        <Toast />
-        <!-- 更新弹窗只在需要时加载，避免把弹窗代码常驻在首屏分块里。 -->
-        <UpdateDialog v-if="updateStore.showDialog" />
-        <QuickStartWizard
-            :visible="quickStart.visible"
-            @close="quickStart.close()"
-        />
-    </div>
+    <TooltipProvider :delay-duration="400">
+        <div class="app-shell">
+            <TitleBar />
+            <main ref="pageRef" class="page">
+                <RouterView v-slot="{ Component, route }">
+                    <Transition :name="pageTransition" mode="out-in">
+                        <component :is="Component" :key="route.path" />
+                    </Transition>
+                </RouterView>
+            </main>
+            <Toast />
+            <!-- 更新弹窗只在需要时加载，避免把弹窗代码常驻在首屏分块里。 -->
+            <UpdateDialog v-if="updateStore.showDialog" />
+            <QuickStartWizard
+                :visible="quickStart.visible"
+                @close="quickStart.close()"
+            />
+        </div>
+    </TooltipProvider>
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, ref, watch } from "vue";
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useConfigStore } from "@/stores/config";
 import { useLocaleStore } from "@/stores/locale";
 import { useQuickStartStore } from "@/stores/quickStart";
 import { useUpdateStore, type UpdateProgress } from "@/stores/update";
+import { TooltipProvider } from "reka-ui";
 import TitleBar from "@/components/TitleBar.vue";
 import Toast from "@/components/Toast.vue";
 import QuickStartWizard from "@/components/QuickStartWizard.vue";
@@ -49,6 +52,35 @@ void localeStore.initLocale();
 const PAGE_ORDER: Record<string, number> = { themes: 0, store: 1, settings: 2, about: 3 };
 const pageOrder = (name: unknown) => PAGE_ORDER[String(name ?? "themes")] ?? 0;
 
+const pageRef = ref<HTMLElement | null>(null);
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+let resizeAnimationTimer: ReturnType<typeof setTimeout> | null = null;
+let lastViewport = { width: window.innerWidth, height: window.innerHeight };
+
+/** 窗口尺寸停下后给内容一层轻微的回弹，弱化最大化/还原时的瞬间跳变。 */
+function playContentResizeAnimation() {
+    const page = pageRef.value;
+    if (!page) return;
+    page.classList.remove("is-resizing");
+    // 强制回流，连续缩放时也能重新触发动画。
+    void page.offsetWidth;
+    page.classList.add("is-resizing");
+    if (resizeAnimationTimer) clearTimeout(resizeAnimationTimer);
+    resizeAnimationTimer = setTimeout(() => {
+        page.classList.remove("is-resizing");
+    }, 240);
+}
+
+function onWindowResize() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    if (width === lastViewport.width && height === lastViewport.height) return;
+    lastViewport = { width, height };
+
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(playContentResizeAnimation, 60);
+}
+
 const pageTransition = ref("page-next");
 let previousOrder = pageOrder(route.name);
 
@@ -61,7 +93,15 @@ watch(
     },
 );
 
+onBeforeUnmount(() => {
+    window.removeEventListener("resize", onWindowResize);
+    if (resizeTimer) clearTimeout(resizeTimer);
+    if (resizeAnimationTimer) clearTimeout(resizeAnimationTimer);
+});
+
 onMounted(async () => {
+    window.addEventListener("resize", onWindowResize);
+
     // 首次启动的快速上手向导会抢占焦点，更新检查等它关闭后再触发。
     const quickStartShown = quickStart.maybeShowOnFirstRun();
 
@@ -107,6 +147,23 @@ onMounted(async () => {
     flex-direction: column;
 }
 
+/* ===== 窗口尺寸变化后的内容回弹 ===== */
+.page.is-resizing {
+    animation: page-resize-settle 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    transform-origin: center top;
+}
+
+@keyframes page-resize-settle {
+    from {
+        opacity: 0.97;
+        transform: scale(0.992);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
 /* ===== 页面切换动效（Transition 进出场钩子）===== */
 .page-next-enter-active,
 .page-prev-enter-active,
@@ -135,6 +192,10 @@ onMounted(async () => {
     .page-next-leave-active,
     .page-prev-leave-active {
         transition: none;
+    }
+
+    .page.is-resizing {
+        animation: none;
     }
 }
 </style>

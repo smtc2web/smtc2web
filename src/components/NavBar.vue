@@ -1,32 +1,47 @@
 <template>
-    <nav class="navbar">
-        <RouterLink to="/themes" class="navbar-tab" active-class="active">
-            <span class="tab-icon"
-                ><font-awesome-icon icon="paint-brush"
-            /></span>
-            <span class="tab-label">{{ t("nav.themes") }}</span>
-        </RouterLink>
-        <RouterLink to="/store" class="navbar-tab" active-class="active">
-            <span class="tab-icon"
-                ><font-awesome-icon icon="store"
-            /></span>
-            <span class="tab-label">{{ t("nav.store") }}</span>
-        </RouterLink>
-        <RouterLink
-            to="/settings"
-            class="navbar-tab"
-            active-class="active"
-        >
-            <span class="tab-icon"><font-awesome-icon icon="gear" /></span>
-            <span class="tab-label">{{ t("nav.settings") }}</span>
-        </RouterLink>
-    </nav>
+    <RovingFocusGroup as-child orientation="horizontal" loop>
+        <nav class="navbar">
+            <RovingFocusItem as-child :active="isTabActive('/themes')">
+                <RouterLink to="/themes" class="navbar-tab" active-class="active">
+                    <span class="tab-icon"
+                        ><font-awesome-icon icon="paint-brush"
+                    /></span>
+                    <span class="tab-label">{{ t("nav.themes") }}</span>
+                </RouterLink>
+            </RovingFocusItem>
+            <RovingFocusItem as-child :active="isTabActive('/store')">
+                <RouterLink to="/store" class="navbar-tab" active-class="active">
+                    <span class="tab-icon"
+                        ><font-awesome-icon icon="store"
+                    /></span>
+                    <span class="tab-label">{{ t("nav.store") }}</span>
+                </RouterLink>
+            </RovingFocusItem>
+            <RovingFocusItem as-child :active="isTabActive('/settings')">
+                <RouterLink
+                    to="/settings"
+                    class="navbar-tab"
+                    active-class="active"
+                >
+                    <span class="tab-icon"><font-awesome-icon icon="gear" /></span>
+                    <span class="tab-label">{{ t("nav.settings") }}</span>
+                </RouterLink>
+            </RovingFocusItem>
+        </nav>
+    </RovingFocusGroup>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
+import { RovingFocusGroup, RovingFocusItem } from "reka-ui";
 
 const { t } = useI18n();
+const route = useRoute();
+
+function isTabActive(path: string) {
+    return route.path === path || route.path.startsWith(`${path}/`);
+}
 </script>
 
 <style scoped>

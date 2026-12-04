@@ -151,23 +151,46 @@
 
             <div class="form-group">
                 <label>{{ t("settings.appearance.fontFamily.label") }}</label>
-                <div class="font-selector">
-                    <input
-                        type="text"
-                        v-model="localConfig.font_family"
-                        :list="'font-list-' + uid"
-                        :placeholder="scanningFonts ? t('settings.appearance.fontFamily.scanning') : t('settings.appearance.fontFamily.placeholder')"
-                        class="form-input font-input"
-                        @focus="fontQuery = ''"
-                        @input="handleFontInput"
-                    />
-                    <datalist :id="'font-list-' + uid">
-                        <option v-for="f in visibleFonts" :key="f" :value="f" />
-                    </datalist>
-                    <span v-if="scanningFonts" class="font-scan-hint">
-                        {{ t("settings.appearance.fontFamily.scanningHint") }}
-                    </span>
-                </div>
+                <ComboboxRoot
+                    :model-value="localConfig.font_family"
+                    :ignore-filter="true"
+                    :reset-search-term-on-blur="false"
+                    open-on-focus
+                    open-on-click
+                    @update:model-value="onFontSelect"
+                >
+                    <ComboboxAnchor class="font-selector">
+                        <ComboboxInput
+                            :display-value="(value: unknown) => String(value ?? '')"
+                            :placeholder="scanningFonts ? t('settings.appearance.fontFamily.scanning') : t('settings.appearance.fontFamily.placeholder')"
+                            class="form-input font-input"
+                            @focus="fontQuery = ''"
+                            @update:model-value="handleFontInput"
+                        />
+                        <span v-if="scanningFonts" class="font-scan-hint">
+                            {{ t("settings.appearance.fontFamily.scanningHint") }}
+                        </span>
+                    </ComboboxAnchor>
+                    <ComboboxPortal v-if="visibleFonts.length">
+                        <ComboboxContent
+                            class="font-menu"
+                            position="popper"
+                            align="start"
+                            :side-offset="4"
+                        >
+                            <ComboboxViewport>
+                                <ComboboxItem
+                                    v-for="f in visibleFonts"
+                                    :key="f"
+                                    :value="f"
+                                    class="font-menu-item"
+                                >
+                                    {{ f }}
+                                </ComboboxItem>
+                            </ComboboxViewport>
+                        </ComboboxContent>
+                    </ComboboxPortal>
+                </ComboboxRoot>
                 <p class="hint">{{ t("settings.appearance.fontFamily.hint") }}</p>
             </div>
         </div>
@@ -201,6 +224,13 @@ import { useI18n } from "vue-i18n";
 import {
   CheckboxIndicator,
   CheckboxRoot,
+  ComboboxAnchor,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxPortal,
+  ComboboxRoot,
+  ComboboxViewport,
 } from "reka-ui";
 import LanguageSelector from "./LanguageSelector.vue";
 import type { AppConfig } from "@/types/config";
@@ -228,11 +258,8 @@ const updateStatus = ref<UpdateCheckResult | null>(null);
 const systemFonts = ref<string[]>([]);
 const scanningFonts = ref(false);
 const fontQuery = ref("");
-/** WebKitGTK 的原生 datalist 弹层高度无法用 CSS 限制，只渲染少量候选。 */
+/** 只渲染少量候选，避免下拉列表过长。 */
 const MAX_FONT_SUGGESTIONS = 8;
-const uid = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
 
 const visibleFonts = computed(() => {
     const query = fontQuery.value.trim().toLowerCase();
@@ -242,8 +269,15 @@ const visibleFonts = computed(() => {
     return matched.slice(0, MAX_FONT_SUGGESTIONS);
 });
 
-function handleFontInput(event: Event) {
-    fontQuery.value = (event.target as HTMLInputElement).value;
+function handleFontInput(value: string) {
+    fontQuery.value = value;
+    localConfig.font_family = value;
+}
+
+function onFontSelect(value: unknown) {
+    if (typeof value === "string") {
+        localConfig.font_family = value;
+    }
 }
 
 const updateStatusText = computed(() => {
@@ -596,5 +630,38 @@ onMounted(() => {
         animation: none !important;
         transition: none !important;
     }
+}
+</style>
+
+<style>
+/* 字体候选菜单经 ComboboxPortal 挂到 body，作用域样式无法命中，使用全局类名。 */
+.font-menu {
+    z-index: 9000;
+    min-width: var(--reka-combobox-trigger-width, 240px);
+    max-height: var(--reka-combobox-content-available-height, 280px);
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--ui-bg-card);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-md);
+    box-shadow: var(--ui-shadow-lg);
+    color: var(--ui-text-primary);
+}
+
+.font-menu-item {
+    display: flex;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: var(--ui-radius-sm);
+    font-size: 13px;
+    white-space: nowrap;
+    color: var(--ui-text-primary);
+    outline: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.font-menu-item[data-highlighted] {
+    background: var(--ui-bg-secondary);
 }
 </style>
