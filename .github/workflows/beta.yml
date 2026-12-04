@@ -128,5 +128,5 @@ jobs:
           prerelease: true
           releaseBody: "See Changelog from Blog: https://smtc2web.org/posts/v__VERSION__"
           # 预发布不写入更新器清单，避免被当成最新正式版本推送。
-          includeUpdaterJson: false
+          uploadUpdaterJson: false
           args: --target ${{ matrix.target }}
