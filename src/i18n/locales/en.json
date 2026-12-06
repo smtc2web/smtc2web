@@ -17,6 +17,15 @@
     },
     "quickStart": "Replay quick start",
     "quickStartDesc": "Replay the three-step OBS setup guide",
+    "paths": {
+      "title": "Local Paths & Licenses",
+      "themes": "Themes folder",
+      "logs": "Logs folder",
+      "licenses": "Third-party licenses",
+      "licensesDesc": "View Rust / npm dependency licenses in your browser",
+      "openFailed": "Failed to open: {message}",
+      "notAvailable": "Only available in the desktop app"
+    },
     "license": "Released under the MIT License.",
     "copyright": "© {year} smtc2web contributors"
   },

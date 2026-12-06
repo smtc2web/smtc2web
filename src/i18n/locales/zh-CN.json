@@ -17,6 +17,15 @@
     },
     "quickStart": "再次演示快速上手",
     "quickStartDesc": "重新播放三步接入引导",
+    "paths": {
+      "title": "本地路径与许可",
+      "themes": "主题目录",
+      "logs": "日志目录",
+      "licenses": "第三方开源许可",
+      "licensesDesc": "在浏览器中查看 Rust / npm 依赖的许可证",
+      "openFailed": "打开失败：{message}",
+      "notAvailable": "仅在桌面应用中可用"
+    },
     "license": "本项目以 MIT 许可证开源发布。",
     "copyright": "© {year} smtc2web contributors"
   },

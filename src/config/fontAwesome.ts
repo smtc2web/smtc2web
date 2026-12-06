@@ -33,6 +33,9 @@ import {
   faBook,
   faCircleQuestion,
   faPlus,
+  faFolderOpen,
+  faFileLines,
+  faScaleBalanced,
 } from "@fortawesome/free-solid-svg-icons";
 
 // Add icons to the library
@@ -64,4 +67,7 @@ library.add(
   faBook,
   faCircleQuestion,
   faPlus,
+  faFolderOpen,
+  faFileLines,
+  faScaleBalanced,
 );

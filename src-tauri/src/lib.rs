@@ -1017,6 +1017,71 @@ async fn open_url(url: String) -> Result<(), String> {
     open::that(parsed.as_str()).map_err(|e| e.to_string())
 }
 
+/// 「关于」页展示的本地目录路径。
+#[derive(Serialize)]
+struct AppPaths {
+    themes_dir: String,
+    logs_dir: String,
+}
+
+/// 用系统默认程序打开本地文件或目录。
+fn open_path(path: &std::path::Path) -> Result<(), String> {
+    log_info!("打开本地路径: {}", path.display());
+    open::that(path).map_err(|e| format!("打开路径失败: {}", e))
+}
+
+#[tauri::command]
+async fn get_app_paths() -> Result<AppPaths, String> {
+    Ok(AppPaths {
+        themes_dir: theme_manager::ThemeManager::get_themes_dir()
+            .to_string_lossy()
+            .into_owned(),
+        logs_dir: logger::Logger::get_log_dir()
+            .to_string_lossy()
+            .into_owned(),
+    })
+}
+
+#[tauri::command]
+async fn open_themes_dir() -> Result<(), String> {
+    theme_manager::ThemeManager::ensure_themes_dir().map_err(|e| e.to_string())?;
+    open_path(&theme_manager::ThemeManager::get_themes_dir())
+}
+
+#[tauri::command]
+async fn open_logs_dir() -> Result<(), String> {
+    let dir = logger::Logger::get_log_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建日志目录失败: {}", e))?;
+    open_path(&dir)
+}
+
+/// 解析打包的第三方许可目录，兼容安装版、便携版与开发环境。
+fn resolve_licenses_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(resource) = app.path().resource_dir() {
+        candidates.push(resource.join("third-party-licenses"));
+        candidates.push(resource.join("resources").join("third-party-licenses"));
+    }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(parent) = exe.parent()
+    {
+        candidates.push(parent.join("third-party-licenses"));
+        candidates.push(parent.join("resources").join("third-party-licenses"));
+    }
+    #[cfg(debug_assertions)]
+    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("third-party-licenses"));
+    candidates
+        .into_iter()
+        .find(|dir| dir.join("index.html").is_file())
+}
+
+#[tauri::command]
+async fn open_third_party_licenses(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = resolve_licenses_dir(&app)
+        .ok_or_else(|| "未找到第三方开源许可文件".to_string())?;
+    open_path(&dir.join("index.html"))
+}
+
 #[tauri::command]
 async fn list_system_fonts() -> Result<Vec<String>, String> {
     Ok(font::list_system_fonts())
@@ -1371,6 +1436,10 @@ pub fn run() {
             window_close,
             window_is_maximized,
             open_url,
+            get_app_paths,
+            open_themes_dir,
+            open_logs_dir,
+            open_third_party_licenses,
             list_system_fonts,
             download_theme_from_store
         ])
