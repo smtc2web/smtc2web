@@ -23,18 +23,18 @@ name = "smtc2web_lib"
 tauri-build = {version = "2", features = [] }
 
 [dependencies]
-base64 = "0.22"
-dirs = "5.0"
+base64 = "0.23"
+dirs = "7.0"
 mime_guess = "2.0"
 open = "5.0"
-notify = "6"
+notify = "9"
 rust-embed = "8.0"
 serde = {version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = {version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
 
 tokio = {version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
-toml = "0.8"
+toml = "1.1"
 # 0.4 使用 hyper 1.x / h2 0.4，修复 RUSTSEC-2026-0258（h2 无界空 DATA 帧）。
 warp = { version = "0.4", features = ["server"] }
 chrono = "0.4"
@@ -75,16 +75,16 @@ features = [
   "Win32_Security",
   "Win32_System_Registry",
 ]
-version = "0.58"
+version = "0.62"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 mpris = "2.0"
 # 启用 tray-icon 的 ksni（StatusNotifierItem）后端：libappindicator 后端不派发
 # 点击事件，启用后左键单击托盘图标才能触发 TrayIconEvent::Click。
-tray-icon = { version = "0.25", features = ["ksni"], default-features = false }
+tray-icon = { version = "0.28", features = ["ksni"], default-features = false }
 
 [dev-dependencies]
-criterion = "0.5"
+criterion = "0.8"
 
 [[bench]]
 name = "core"
