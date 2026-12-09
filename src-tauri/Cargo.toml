@@ -24,7 +24,7 @@ tauri-build = {version = "2", features = [] }
 
 [dependencies]
 base64 = "0.22"
-dirs = "5.0"
+dirs = "7.0"
 mime_guess = "2.0"
 open = "5.0"
 notify = "6"
