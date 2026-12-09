@@ -2,6 +2,12 @@
 # 此前配置只在仓库设置里生效、未入库，导致升级 PR 只更新锁文件、
 # 不重新生成第三方许可证清单，反复卡在 Check / licenses 门禁上。
 # 依赖升级后清单的自动补齐见 .github/workflows/licenses-sync.yml。
+#
+# 分组策略：只把 minor / patch 聚合成一个 PR，大版本（major）各自单独出 PR。
+# 理由：
+#   * 聚合能减少多个 PR 争抢 package.json / pnpm-lock.yaml / 许可证清单
+#   * 但大版本往往需要改代码（例如 windows crate 0.58→0.62、vue-router 4→5），
+#     一旦和其余依赖捆在一起，整个 PR 会被拖灰，安全的升级也无法单独合入
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,10 +16,9 @@ updates:
     schedule:
       interval: weekly
     groups:
-      # 合并为单个 PR，避免多个 PR 争抢 package.json / pnpm-lock.yaml
-      # 与许可证清单产生重复冲突
-      npm-dependencies:
+      npm-minor-patch:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: cargo
     directory: "/src-tauri"
@@ -21,8 +26,9 @@ updates:
     schedule:
       interval: weekly
     groups:
-      cargo-dependencies:
+      cargo-minor-patch:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: github-actions
     directory: "/"
