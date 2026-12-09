@@ -1,0 +1,34 @@
+# Dependabot 配置。
+# 此前配置只在仓库设置里生效、未入库，导致升级 PR 只更新锁文件、
+# 不重新生成第三方许可证清单，反复卡在 Check / licenses 门禁上。
+# 依赖升级后清单的自动补齐见 .github/workflows/licenses-sync.yml。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    target-branch: master
+    schedule:
+      interval: weekly
+    groups:
+      # 合并为单个 PR，避免多个 PR 争抢 package.json / pnpm-lock.yaml
+      # 与许可证清单产生重复冲突
+      npm-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: "/src-tauri"
+    target-branch: master
+    schedule:
+      interval: weekly
+    groups:
+      cargo-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: master
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]

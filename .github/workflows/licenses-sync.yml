@@ -1,0 +1,138 @@
+name: "Licenses sync"
+
+# Dependabot 升级依赖时只改 package.json / 锁文件，不会重新生成
+# src-tauri/third-party-licenses/ 下的许可证清单，导致 Check / licenses 门禁
+# 必然失败，需要人工补提交。本 workflow 在 Dependabot 分支上自动补齐清单。
+#
+# 为什么用 workflow_run 而不是 pull_request_target：
+#   pull_request_target 运行在 base 的旧代码上，无法 checkout 到 Dependabot 分支的最新代码。
+#
+# 为什么必须用 PAT（DEPENDABOT_PAT）而不能用 GITHUB_TOKEN：
+#   1) Dependabot 发起的运行拿不到 Actions secrets（只有 Dependabot secrets），
+#      但它只有 read 权限的 GITHUB_TOKEN 也推不了分支；
+#   2) 即使能推，用 GITHUB_TOKEN 推送的提交也不会触发后续 workflow，
+#      Check 会停留在旧的失败结果上。
+#
+# 为什么这里只需普通 Actions secret（不必额外配 Dependabot secret）：
+#   本 workflow 由 workflow_run 触发，此时运行者是推送补提交的人（非 Dependabot），
+#   一旦本 workflow 把补提交推上去，PR 后续的运行就不再受 Dependabot 限制。
+#
+# 运维要求：
+#   * 生成一个 fine-grained PAT，仅授权本仓库 Contents: Read and write；
+#     推送到 dependabot/* 分支会立即使 Dependabot 停止对该 PR 的自动更新，属预期行为。
+#   * 存入 Actions secrets，命名为 DEPENDABOT_PAT。
+
+on:
+  workflow_run:
+    workflows: ["Check"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  # 同一个 PR 只保留最新一次同步，避免并发推送互相顶掉
+  group: licenses-sync-${{ github.event.workflow_run.pull_requests[0].number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    name: sync license manifests
+    # 只在「Dependabot 提的 PR」且本次 Check 失败时介入
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: check actor and PR source
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_PAT || github.token }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [ "$ACTOR" != "dependabot[bot]" ]; then
+            echo "不是 Dependabot 触发的运行（actor=$ACTOR），跳过"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! printf '%s' "$HEAD_BRANCH" | grep -q '^dependabot/'; then
+            echo "分支不在 dependabot/ 命名空间（$HEAD_BRANCH），跳过"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+          echo "branch=$HEAD_BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: fail fast if PAT is missing
+        if: steps.gate.outputs.proceed == 'true'
+        env:
+          PAT: ${{ secrets.DEPENDABOT_PAT }}
+        run: |
+          if [ -z "$PAT" ]; then
+            echo "::error::缺少 DEPENDABOT_PAT。用 GITHUB_TOKEN 推送的提交不会触发后续 Check，必须配置 PAT。"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.proceed == 'true'
+        with:
+          # 必须落在本次运行对应的那个提交上，否则生成的清单与 PR 不一致
+          ref: ${{ github.event.workflow_run.head_sha }}
+          token: ${{ secrets.DEPENDABOT_PAT }}
+          submodules: "recursive"
+
+      - name: setup mise
+        if: steps.gate.outputs.proceed == 'true'
+        uses: jdx/mise-action@v5
+
+      - name: install Rust stable
+        if: steps.gate.outputs.proceed == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: install cargo-about
+        if: steps.gate.outputs.proceed == 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          # 与 .github/workflows/check.yml 保持一致
+          tool: cargo-about@0.9.3
+
+      - name: install frontend dependencies
+        if: steps.gate.outputs.proceed == 'true'
+        run: pnpm install
+
+      - name: regenerate license manifests
+        if: steps.gate.outputs.proceed == 'true'
+        run: pnpm licenses:generate
+
+      - name: commit and push when changed
+        if: steps.gate.outputs.proceed == 'true'
+        env:
+          BRANCH: ${{ steps.gate.outputs.branch }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- src-tauri/third-party-licenses; then
+            echo "清单与本提交对应的依赖一致，无需补提交。"
+            echo "若 Check 仍然失败，说明是依赖自身的编译/测试问题，需人工处理。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git config user.name "dependabot[bot]"
+          git config user.email "49699333+dependabot[bot]@users.noreply.github.com"
+          git add src-tauri/third-party-licenses
+          git commit -m "chore(licenses): 同步依赖升级后的第三方许可证清单（自动生成）"
+
+          # 推送期间 PR 分支可能已被新的 Dependabot 提交推进，重试并 rebase
+          for i in 1 2 3; do
+            if git push origin "HEAD:$BRANCH"; then
+              echo "已将清单同步提交推送到 $BRANCH" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "第 $i 次推送失败，拉取远端后重试"
+            git fetch origin "$BRANCH"
+            git rebase "origin/$BRANCH" || { git rebase --abort; exit 1; }
+            sleep $((i * 5))
+          done
+          echo "::error::推送许可证清单失败，请本地运行 pnpm licenses:generate 后手动提交"
+          exit 1
