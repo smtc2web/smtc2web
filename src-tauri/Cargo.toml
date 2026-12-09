@@ -84,7 +84,7 @@ mpris = "2.0"
 tray-icon = { version = "0.25", features = ["ksni"], default-features = false }
 
 [dev-dependencies]
-criterion = "0.5"
+criterion = "0.8"
 
 [[bench]]
 name = "core"
