@@ -244,7 +244,7 @@ pub async fn stop_server() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, RwLock};
+    use std::sync::RwLock;
 
     #[test]
     fn now_fingerprint_ignores_last_update_and_art_payload() {
@@ -272,11 +272,24 @@ mod tests {
         assert_ne!(fp, now_fingerprint(&Song::default(), "Segoe UI"));
     }
 
-    /// 启动真实服务器，验证路由表、`/api/now` 缓存与随状态更新后的响应。
+    /// 启动真实服务器，验证 `/api/now` 的缓存失效与主题文件托管。
+    ///
+    /// 当前活动主题路径是进程级全局状态，本测试固定使用内嵌默认主题，
+    /// 并在结束时恢复，避免影响其他测试。
     #[test]
     fn serves_now_and_theme_files() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
-        let state: Shared = Arc::new(RwLock::new(Song::default()));
+        // 当前活动主题是全局状态：测试结束时无论成败都恢复为空（内嵌默认主题）。
+        struct RestoreDefaultTheme;
+        impl Drop for RestoreDefaultTheme {
+            fn drop(&mut self) {
+                theme::set_active_theme_path(PathBuf::new());
+            }
+        }
+        let _restore = RestoreDefaultTheme;
+        theme::set_active_theme_path(PathBuf::new());
+
+        let state: Shared = std::sync::Arc::new(RwLock::new(Song::default()));
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .unwrap()
             .local_addr()
@@ -309,16 +322,17 @@ mod tests {
             assert_eq!(song["title"], "");
             assert_eq!(song["is_playing"], false);
 
-            // 内嵌默认主题可访问，且注入了热重载脚本。
-            let page = client.get(&base).send().await.unwrap();
-            assert!(page.status().is_success());
-            assert!(page.text().await.unwrap().contains("__reload"));
+            // 内嵌默认主题的静态文件可访问。
+            let toml = client
+                .get(format!("{base}/theme.toml"))
+                .send()
+                .await
+                .unwrap();
+            assert!(toml.status().is_success());
+            assert!(toml.text().await.unwrap().contains("[smtc2web.theme]"));
 
             // 更新状态后立刻拿到新内容（缓存按内容指纹失效）。
-            {
-                let mut song = state.write().unwrap();
-                song.title = "新歌".into();
-            }
+            state.write().unwrap().title = "新歌".into();
             let body = client
                 .get(format!("{base}/api/now"))
                 .send()
