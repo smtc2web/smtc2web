@@ -60,13 +60,13 @@ pub fn handle_tray_menu_event<R: Runtime>(
             // 先显示主窗口，确保更新结果对话框对用户可见。
             if app.get_webview_window("main").is_some() {
                 // 窗口仍存活（仅隐藏到托盘）：监听已注册，可直接通知前端。
-                crate::show_main_window(app);
+                crate::window::show_main_window(app);
                 let _ = app.emit("check-update", ());
             } else {
                 // 轻量模式下窗口已被销毁：等前端重建并注册监听后，
                 // 由前端调用 `take_pending_update_check` 取走待办并触发检查。
                 PENDING_TRAY_UPDATE_CHECK.store(true, Ordering::SeqCst);
-                crate::show_main_window(app);
+                crate::window::show_main_window(app);
             }
         }
         "quit" => {
@@ -84,7 +84,7 @@ fn handle_tray_icon_event<R: Runtime>(app: &AppHandle<R>, event: TrayIconEvent) 
         ..
     } = event
     {
-        crate::show_main_window(app);
+        crate::window::show_main_window(app);
     }
 }
 

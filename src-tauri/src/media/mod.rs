@@ -1,3 +1,4 @@
+use crate::log_error;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -66,6 +67,36 @@ pub(crate) fn set_cached_album_art(song_id: &str, art: String) {
         for key in to_remove {
             cache.remove(key.as_str());
         }
+    }
+}
+
+/// 启动后台媒体监听线程。
+///
+/// Windows 使用 SMTC 事件驱动，Linux 使用 MPRIS 轮询。
+pub(crate) fn media_worker(state: crate::Shared) {
+    #[cfg(target_os = "windows")]
+    {
+        if let Err(e) = smtc::run_event_driven(state) {
+            log_error!("Media event worker failed: {}", e);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let session = match PlatformSession::new() {
+            Ok(s) => s,
+            Err(e) => {
+                log_error!("Failed to create media session: {}", e);
+                return;
+            }
+        };
+
+        poll_media_loop(
+            &session,
+            &state,
+            &crate::CURRENT_APP_ID,
+            &crate::CURRENT_APP_DISPLAY_NAME,
+        );
     }
 }
 
