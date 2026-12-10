@@ -43,6 +43,23 @@ pub struct UpdateProgress {
     pub percent: Option<f64>,
 }
 
+/// 本模块注册的命令名，用于路由（见 [`crate::dispatch`]），须与 [`command_routes`] 一致。
+pub(crate) static COMMANDS: &[&str] = &["check_update", "start_update"];
+
+// 本模块命令的路由表。`generate_handler!` 生成的 `__cmd__*` 宏只在本模块可见，
+// 因此必须在这里展开；新增命令时与上方 COMMANDS 同步补一行。
+macro_rules! command_routes_inner {
+    () => {
+        tauri::generate_handler![check_update, start_update]
+    };
+}
+
+/// 本模块的命令处理器（在定义处展开 `generate_handler!`，见 [`crate::dispatch`]）。
+pub(crate) fn command_routes(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
+    let routes: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = command_routes_inner!();
+    routes(invoke)
+}
+
 /// 手动检查更新。更新源、签名校验均由 Tauri updater 插件管理。
 ///
 /// 发现新版本后，会从官方博客拉取对应版本的更新日志：
