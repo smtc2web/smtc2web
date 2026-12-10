@@ -191,6 +191,15 @@
     },
     "quickStart": "Revoir le démarrage rapide",
     "quickStartDesc": "Rejouer le guide de configuration OBS en trois étapes",
+    "paths": {
+      "title": "Chemins locaux et licences",
+      "themes": "Dossier des thèmes",
+      "logs": "Dossier des journaux",
+      "licenses": "Licences tierces",
+      "licensesDesc": "Afficher les licences des dépendances Rust / npm dans le navigateur",
+      "openFailed": "Échec de l'ouverture : {message}",
+      "notAvailable": "Disponible uniquement dans l'application de bureau"
+    },
     "license": "Ce projet est publié sous licence MIT.",
     "copyright": "© {year} smtc2web contributors"
   },

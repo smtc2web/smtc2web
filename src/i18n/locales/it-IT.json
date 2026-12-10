@@ -191,6 +191,15 @@
     },
     "quickStart": "Rivedi la guida rapida",
     "quickStartDesc": "Riproduci di nuovo la guida alla configurazione OBS in tre passi",
+    "paths": {
+      "title": "Percorsi locali e licenze",
+      "themes": "Cartella dei temi",
+      "logs": "Cartella dei log",
+      "licenses": "Licenze di terze parti",
+      "licensesDesc": "Visualizza le licenze delle dipendenze Rust / npm nel browser",
+      "openFailed": "Apertura non riuscita: {message}",
+      "notAvailable": "Disponibile solo nell'app desktop"
+    },
     "license": "Questo progetto è rilasciato con licenza MIT.",
     "copyright": "© {year} smtc2web contributors"
   },

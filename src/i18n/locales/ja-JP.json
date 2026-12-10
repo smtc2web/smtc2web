@@ -191,6 +191,15 @@
     },
     "quickStart": "クイックスタートをもう一度見る",
     "quickStartDesc": "3 ステップの OBS 設定ガイドを再生します",
+    "paths": {
+      "title": "ローカルパスとライセンス",
+      "themes": "テーマフォルダー",
+      "logs": "ログフォルダー",
+      "licenses": "サードパーティライセンス",
+      "licensesDesc": "Rust / npm 依存関係のライセンスをブラウザで表示",
+      "openFailed": "開けませんでした：{message}",
+      "notAvailable": "デスクトップアプリでのみ利用できます"
+    },
     "license": "このプロジェクトは MIT ライセンスで公開されています。",
     "copyright": "© {year} smtc2web contributors"
   },

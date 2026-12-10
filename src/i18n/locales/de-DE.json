@@ -191,6 +191,15 @@
     },
     "quickStart": "Schnellstart erneut anzeigen",
     "quickStartDesc": "Die dreistufige OBS-Einrichtungsanleitung erneut abspielen",
+    "paths": {
+      "title": "Lokale Pfade & Lizenzen",
+      "themes": "Theme-Ordner",
+      "logs": "Protokollordner",
+      "licenses": "Lizenzen von Drittanbietern",
+      "licensesDesc": "Lizenzen der Rust- / npm-Abhängigkeiten im Browser anzeigen",
+      "openFailed": "Öffnen fehlgeschlagen: {message}",
+      "notAvailable": "Nur in der Desktop-App verfügbar"
+    },
     "license": "Dieses Projekt wird unter der MIT-Lizenz veröffentlicht.",
     "copyright": "© {year} smtc2web contributors"
   },

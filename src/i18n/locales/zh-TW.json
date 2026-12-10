@@ -191,6 +191,15 @@
     },
     "quickStart": "再次示範快速上手",
     "quickStartDesc": "重新播放三步接入引導",
+    "paths": {
+      "title": "本機路徑與授權",
+      "themes": "主題目錄",
+      "logs": "日誌目錄",
+      "licenses": "第三方開源授權",
+      "licensesDesc": "在瀏覽器中查看 Rust / npm 相依套件的授權條款",
+      "openFailed": "開啟失敗：{message}",
+      "notAvailable": "僅在桌面應用程式中可用"
+    },
     "license": "本專案以 MIT 授權條款開源發布。",
     "copyright": "© {year} smtc2web contributors"
   },

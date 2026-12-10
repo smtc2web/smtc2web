@@ -191,6 +191,15 @@
     },
     "quickStart": "Snelstart opnieuw bekijken",
     "quickStartDesc": "Speel de OBS-instelgids van drie stappen opnieuw af",
+    "paths": {
+      "title": "Lokale paden en licenties",
+      "themes": "Map Thema's",
+      "logs": "Logboekmap",
+      "licenses": "Licenties van derden",
+      "licensesDesc": "Bekijk licenties van Rust- / npm-afhankelijkheden in je browser",
+      "openFailed": "Openen mislukt: {message}",
+      "notAvailable": "Alleen beschikbaar in de desktopapp"
+    },
     "license": "Dit project is uitgebracht onder de MIT-licentie.",
     "copyright": "© {year} smtc2web contributors"
   },

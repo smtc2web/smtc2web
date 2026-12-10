@@ -191,6 +191,15 @@
     },
     "quickStart": "빠른 시작 다시 보기",
     "quickStartDesc": "3단계 OBS 설정 안내를 다시 재생합니다",
+    "paths": {
+      "title": "본지 경로 및 라이선스",
+      "themes": "주제 폴데르",
+      "logs": "일지 폴데르",
+      "licenses": "제3자 오픈소스 라이선스",
+      "licensesDesc": "브라우저에서 Rust / npm 의존 부품 라이선스 보기",
+      "openFailed": "열기 실패: {message}",
+      "notAvailable": "데스크톱 앱에서만 사용할수 있습니다"
+    },
     "license": "이 프로젝트는 MIT 라이선스로 공개됩니다.",
     "copyright": "© {year} smtc2web contributors"
   },
