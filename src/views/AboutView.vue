@@ -12,6 +12,11 @@
                     <p class="app-version">
                         {{ t("about.version") }}
                         <code>v{{ version }}</code>
+                        <span
+                            v-if="codename"
+                            class="app-codename"
+                            :title="t('about.codename')"
+                        >{{ codename }}</span>
                     </p>
                     <p class="app-description">{{ t("about.description") }}</p>
                 </div>
@@ -86,7 +91,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useQuickStartStore } from "@/stores/quickStart";
 import { useToastStore } from "@/stores/toast";
-import { hasTauri, tauriInvoke } from "@/utils";
+import { getReleaseCodename, hasTauri, tauriInvoke } from "@/utils";
 
 interface AboutLink {
     icon: string;
@@ -99,6 +104,7 @@ const quickStart = useQuickStartStore();
 const toast = useToastStore();
 
 const version = ref("—");
+const codename = ref(getReleaseCodename());
 const currentYear = new Date().getFullYear();
 const paths = ref<{ themes_dir: string; logs_dir: string }>({
     themes_dir: "",
@@ -216,6 +222,10 @@ onMounted(async () => {
     margin-top: var(--ui-space-xs);
     font-size: 13px;
     color: var(--ui-text-secondary);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
 .app-version code {
@@ -224,6 +234,18 @@ onMounted(async () => {
     background-color: var(--ui-bg-secondary);
     padding: 2px 8px;
     border-radius: var(--ui-radius-sm);
+}
+
+.app-codename {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--ui-accent);
+    background-color: var(--ui-bg-secondary);
+    border: 1px solid var(--ui-border);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
 }
 
 .app-description {

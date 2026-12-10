@@ -21,6 +21,8 @@ name = "smtc2web_lib"
 
 [build-dependencies]
 tauri-build = {version = "2", features = [] }
+# build.rs 需要读取 release-codename.json 与语言包
+serde_json = "1"
 
 [dependencies]
 base64 = "0.22"

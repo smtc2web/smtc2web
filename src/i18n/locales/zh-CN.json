@@ -8,6 +8,7 @@
   "about": {
     "title": "关于",
     "version": "版本",
+    "codename": "__RELEASE_CODENAME__",
     "description": "将 Windows SMTC / Linux MPRIS 的媒体信息实时同步到浏览器，适用于 OBS 浏览器源等场景。",
     "links": {
       "github": "GitHub 仓库",
