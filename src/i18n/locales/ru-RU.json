@@ -182,7 +182,6 @@
   "about": {
     "title": "О программе",
     "version": "Версия",
-    "codename": "__RELEASE_CODENAME__",
     "codenameLabel": "Кодовое имя версии",
     "description": "Синхронизирует информацию о медиа из Windows SMTC / Linux MPRIS в браузер в реальном времени — идеально для источников браузера OBS.",
     "links": {

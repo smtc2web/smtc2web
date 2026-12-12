@@ -44,6 +44,7 @@ pub(crate) static COMMANDS: &[&str] = &[
     "open_third_party_licenses",
     "list_system_fonts",
     "download_theme_from_store",
+    "get_release_codename",
 ];
 
 // -------------------- 主题 --------------------
@@ -467,6 +468,16 @@ pub(crate) async fn get_app_paths() -> Result<AppPaths, String> {
     })
 }
 
+/// 当前发行代号（版本代号）。
+///
+/// 代号由 src-tauri/build.rs 从 `release-codename.json` 读取后，以编译期环境变量
+/// 注入 Rust 侧；这里只做一次取值转发，不读写任何语言包。
+/// 未配置代号时返回空串，前端据此隐藏。
+#[tauri::command]
+pub(crate) async fn get_release_codename() -> Result<String, String> {
+    Ok(env!("SMTC2WEB_RELEASE_CODENAME").trim().to_string())
+}
+
 #[tauri::command]
 pub(crate) async fn open_themes_dir() -> Result<(), String> {
     theme_manager::ThemeManager::ensure_themes_dir().map_err(|e| e.to_string())?;
@@ -661,6 +672,7 @@ macro_rules! command_routes_inner {
             open_third_party_licenses,
             list_system_fonts,
             download_theme_from_store,
+            get_release_codename,
         ]
     };
 }
@@ -669,4 +681,19 @@ macro_rules! command_routes_inner {
 pub(crate) fn command_routes(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
     let routes: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = command_routes_inner!();
     routes(invoke)
+}
+
+#[cfg(test)]
+mod tests {
+    /// 代号通过 `cargo:rustc-env=` 注入，值里若含控制字符（尤其换行）会破坏
+    /// build script 的逐行输出协议；build.rs 在写入前已做净化，这里锁定该契约。
+    #[test]
+    fn release_codename_has_no_control_chars() {
+        let codename = env!("SMTC2WEB_RELEASE_CODENAME");
+        assert!(
+            !codename.chars().any(char::is_control),
+            "代号含控制字符: {codename:?}"
+        );
+        assert_eq!(codename, codename.trim(), "代号首尾不应有空白: {codename:?}");
+    }
 }

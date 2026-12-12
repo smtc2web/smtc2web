@@ -182,7 +182,6 @@
   "about": {
     "title": "Informazioni",
     "version": "Versione",
-    "codename": "__RELEASE_CODENAME__",
     "codenameLabel": "Nome in codice della versione",
     "description": "Sincronizza in tempo reale le informazioni multimediali di Windows SMTC / Linux MPRIS nel browser — ideale per le sorgenti browser di OBS.",
     "links": {

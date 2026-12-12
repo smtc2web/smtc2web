@@ -182,7 +182,6 @@
   "about": {
     "title": "關於",
     "version": "版本",
-    "codename": "__RELEASE_CODENAME__",
     "codenameLabel": "版本代號",
     "description": "將 Windows SMTC / Linux MPRIS 的媒體資訊即時同步到瀏覽器，適用於 OBS 瀏覽器來源等場景。",
     "links": {

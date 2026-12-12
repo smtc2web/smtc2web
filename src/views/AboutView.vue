@@ -87,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useQuickStartStore } from "@/stores/quickStart";
 import { useToastStore } from "@/stores/toast";
@@ -104,18 +104,11 @@ const quickStart = useQuickStartStore();
 const toast = useToastStore();
 
 const version = ref("—");
-/** 与 src-tauri/build.rs 的 CODENAME_PLACEHOLDER 保持一致。 */
-const RELEASE_CODENAME_PLACEHOLDER = "__RELEASE_CODENAME__";
 /**
- * 发行代号。由 src-tauri/build.rs 在编译期注入各语言包的 about.codename，
- * 因此代号本身无需随语言翻译：每种语言拿到的是同一个值。
- * 未配置代号时占位符被替换为空串，这里自然隐藏。
+ * 发行代号。通过 get_release_codename 命令从后端读取，不写入任何语言包：
+ * 代号与界面语言无关，未配置时为空串，模板据此隐藏。
  */
-const codename = computed(() => {
-    const trimmed = String(t("about.codename")).trim();
-    // 纯网页预览等未经 Cargo 构建的场景会原样保留占位符，此时视为「未配置」。
-    return trimmed === RELEASE_CODENAME_PLACEHOLDER ? "" : trimmed;
-});
+const codename = ref("");
 const currentYear = new Date().getFullYear();
 const paths = ref<{ themes_dir: string; logs_dir: string }>({
     themes_dir: "",
@@ -189,6 +182,11 @@ onMounted(async () => {
         );
     } catch (e) {
         console.error("读取本地路径失败:", e);
+    }
+    try {
+        codename.value = (await tauriInvoke<string>("get_release_codename")) ?? "";
+    } catch (e) {
+        console.error("读取版本代号失败:", e);
     }
 });
 </script>

@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "pnpm codename:apply && pnpm dev",
-    "beforeBuildCommand": "pnpm codename:apply && pnpm licenses:generate && pnpm build"
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm licenses:generate && pnpm build"
   },
   "app": {
     "withGlobalTauri": true,
