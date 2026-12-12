@@ -17,6 +17,14 @@ pub struct GitThemeInfo {
     pub folder_name: String,
 }
 
+/// 用户自定义的主题商店源。
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct StoreSource {
+    pub id: String,
+    pub name: String,
+    pub url: String,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Config {
@@ -35,6 +43,8 @@ pub struct Config {
     pub font_family: String,
     /// 通过 Git 安装的主题信息（key = folder_name）
     pub git_themes: HashMap<String, GitThemeInfo>,
+    /// 用户自定义的主题商店源（官方源内置在前端，不写入配置）
+    pub store_sources: Vec<StoreSource>,
 }
 
 impl Default for Config {
@@ -51,6 +61,7 @@ impl Default for Config {
             font_family: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", \"Hiragino Sans GB\", sans-serif"
                 .to_string(),
             git_themes: HashMap::new(),
+            store_sources: Vec::new(),
         }
     }
 }

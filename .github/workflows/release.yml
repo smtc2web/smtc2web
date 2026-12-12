@@ -9,6 +9,9 @@ on:
         type: string
   push:
     tags:
+      # 注意：GitHub 标签通配中 + 是特殊字符，!v*[+-]* 这类反向排除写法会让整个
+      # 工作流解析失败（每次推送都记录 0 秒的 workflow file issue）。
+      # 这里用解析安全的正向匹配，再由下面 job 的 if 排除带 + / - 的预发布标签。
       - v*.*.*
 
 permissions:
@@ -17,7 +20,14 @@ permissions:
 jobs:
   publish-tauri:
     # 手动触发仅用于重建 latest.json，不重复构建安装包。
-    if: github.event_name == 'push'
+    # 预发布标签（含 + / - 后缀）一律交给 beta.yml，这里再次兜底排除。
+    # 跳过时 job 直接不运行，不会出现在运行记录里报红。
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      startsWith(github.ref_name, 'v') &&
+      !contains(github.ref_name, '+') &&
+      !contains(github.ref_name, '-')
     permissions:
       contents: write
     strategy:
@@ -90,7 +100,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
-          tagName: v__VERSION__
+          tagName: ${{ github.ref_name }}
           releaseName: "v__VERSION__"
           releaseDraft: false
           prerelease: false

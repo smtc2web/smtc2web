@@ -9,15 +9,45 @@ on:
         type: string
   push:
     tags:
-      - v*.*.*+beta.*
+      # 注意：GitHub 标签通配把 + 当作特殊字符，v*.*.*+beta.* 或 v*.*.*[+]beta.*
+      # 都会让整个工作流解析失败（分支推送必现 workflow file issue）。
+      # 这里用解析安全的宽匹配，再由 guard 只放行指向真实预发布 Release 的标签。
+      - v*.*.*-**beta**
+      - v*.*.*-**rc**
+      - v*
 
 permissions:
   contents: write
 
 jobs:
+  # 守卫：分支推送和正式标签不发构建；
+  # 首次推送新标签时 Release 可能还没建好，所以只校验标签格式（+ / - 预发布后缀）。
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      is_prerelease: ${{ steps.check.outputs.is_prerelease }}
+    steps:
+      - id: check
+        run: |
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "分支推送（$GITHUB_REF），跳过 Beta 构建"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TAG="$GITHUB_REF_NAME"
+          # 标签必须形如 v1.2.3+beta.1 / v1.2.3-beta.1 / v1.2.3-rc.1
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[+-] ]]; then
+            echo "非预发布标签: $TAG，跳过 Beta 构建"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "预发布标签: $TAG"
+          echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+
   publish-tauri:
+    needs: guard
     # 手动触发仅用于重建 latest.json，不重复构建安装包。
-    if: github.event_name == 'push'
+    if: ${{ needs.guard.outputs.is_prerelease == 'true' && github.event_name == 'push' }}
     permissions:
       contents: write
     strategy:
@@ -90,9 +120,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
-          tagName: v__VERSION__
-          releaseName: "v__VERSION__"
+          # 使用完整标签（含 +beta.1）：直接复用已推送的预发布 Release，
+          # 不用 v__VERSION__ 重新定位版本，避免预发布被当成正式版。
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ github.ref_name }}
           releaseDraft: false
           prerelease: true
           releaseBody: "See Changelog from Blog: https://smtc2web.org/posts/v__VERSION__"
+          # 预发布不写入更新器清单，避免被当成最新正式版本推送。
+          uploadUpdaterJson: false
           args: --target ${{ matrix.target }}

@@ -1,7 +1,9 @@
 {
   "nav": {
     "themes": "Temi",
-    "settings": "Impostazioni"
+    "settings": "Impostazioni",
+    "store": "Store",
+    "about": "Informazioni"
   },
   "themes": {
     "title": "Elenco temi",
@@ -109,7 +111,8 @@
     "success": "Successo",
     "cancel": "Annulla",
     "confirm": "Conferma",
-    "delete": "Elimina"
+    "delete": "Elimina",
+    "close": "Chiudi"
   },
   "titlebar": {
     "minimize": "Riduci",
@@ -173,6 +176,94 @@
         "tip1": "Le informazioni del brano vengono lette automaticamente durante la riproduzione",
         "tip2": "I temi si cambiano a caldo e l'uscita si aggiorna subito",
         "tip3": "Porta, indirizzo di ascolto e filtro processi si modificano nelle «Impostazioni»"
+      }
+    }
+  },
+  "about": {
+    "title": "Informazioni",
+    "version": "Versione",
+    "description": "Sincronizza in tempo reale le informazioni multimediali di Windows SMTC / Linux MPRIS nel browser — ideale per le sorgenti browser di OBS.",
+    "links": {
+      "github": "Repository GitHub",
+      "website": "Sito ufficiale",
+      "store": "Store dei temi",
+      "docs": "Documentazione di compilazione"
+    },
+    "quickStart": "Rivedi la guida rapida",
+    "quickStartDesc": "Riproduci di nuovo la guida alla configurazione OBS in tre passi",
+    "paths": {
+      "title": "Percorsi locali e licenze",
+      "themes": "Cartella dei temi",
+      "logs": "Cartella dei log",
+      "licenses": "Licenze di terze parti",
+      "licensesDesc": "Visualizza le licenze delle dipendenze Rust / npm nel browser",
+      "openFailed": "Apertura non riuscita: {message}",
+      "notAvailable": "Disponibile solo nell'app desktop"
+    },
+    "license": "Questo progetto è rilasciato con licenza MIT.",
+    "copyright": "© {year} smtc2web contributors"
+  },
+  "store": {
+    "title": "Store dei temi",
+    "description": "Sfoglia i temi smtc2web creati dalla community e installali con un clic.",
+    "search": {
+      "placeholder": "Cerca per nome, descrizione o autore…",
+      "btn": "Cerca"
+    },
+    "tags": {
+      "all": "Tutti"
+    },
+    "sort": {
+      "newest": "Più recenti",
+      "popular": "Più scaricati",
+      "name": "Per nome"
+    },
+    "empty": "Nessun tema corrispondente",
+    "pager": {
+      "prev": "Precedente",
+      "next": "Successiva",
+      "info": "Pagina {current} di {total} ({count} temi)"
+    },
+    "card": {
+      "installing": "Installazione…",
+      "downloads": "Download"
+    },
+    "detail": {
+      "noScreenshot": "Nessuna anteprima disponibile",
+      "viewRepo": "Visualizza repository sorgente",
+      "versions": "Cronologia versioni",
+      "version": "Versione",
+      "size": "Dimensione",
+      "date": "Data",
+      "install": "Scarica e installa",
+      "downloading": "Download in corso…",
+      "installing": "Installazione…",
+      "installed": "Installato",
+      "installFailed": "Installazione fallita",
+      "source": "Sorgente: {name}"
+    },
+    "installSuccess": "Tema installato correttamente! Vai alla pagina «Temi» per usarlo.",
+    "installError": "Installazione fallita: {message}",
+    "loadError": "Caricamento dello store non riuscito: {message}",
+    "sources": {
+      "label": "Sorgenti",
+      "all": "Tutte le sorgenti",
+      "official": "Ufficiale",
+      "manage": "Gestisci sorgenti",
+      "title": "Gestisci le sorgenti dello store",
+      "hint": "La sorgente ufficiale è integrata. Puoi aggiungere più sorgenti HTTPS compatibili con l'API dello store dei temi smtc2web.",
+      "addTitle": "Aggiungi una sorgente",
+      "name": "Nome",
+      "namePlaceholder": "es. Il mio store di temi",
+      "url": "Indirizzo",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "Aggiungi",
+      "delete": "Elimina",
+      "errors": {
+        "invalidName": "Inserisci un nome per la sorgente",
+        "invalidUrl": "Inserisci un indirizzo HTTPS valido",
+        "duplicate": "Questa sorgente esiste già",
+        "saveFailed": "Salvataggio delle sorgenti non riuscito"
       }
     }
   }

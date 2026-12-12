@@ -33,24 +33,21 @@
       </div>
     </div>
     <div class="card-actions">
-      <button
-        v-if="isGit && hasUpdate"
-        class="update-btn"
-        @click.stop="handleUpdate"
-        :title="t('themes.card.update')"
-        :disabled="updating"
-      >
-        <font-awesome-icon v-if="updating" icon="spinner" spin />
-        <font-awesome-icon v-else icon="rotate" />
-      </button>
-      <button
-        v-if="!isActive && !theme.is_default"
-        class="delete-btn"
-        @click.stop="$emit('delete')"
-        :title="t('themes.card.delete')"
-      >
-        <font-awesome-icon icon="trash" />
-      </button>
+      <AppTooltip v-if="isGit && hasUpdate" :content="t('themes.card.update')">
+        <button
+          class="update-btn"
+          @click.stop="handleUpdate"
+          :disabled="updating"
+        >
+          <font-awesome-icon v-if="updating" icon="spinner" spin />
+          <font-awesome-icon v-else icon="rotate" />
+        </button>
+      </AppTooltip>
+      <AppTooltip v-if="!isActive && !theme.is_default" :content="t('themes.card.delete')">
+        <button class="delete-btn" @click.stop="$emit('delete')">
+          <font-awesome-icon icon="trash" />
+        </button>
+      </AppTooltip>
     </div>
   </div>
 </template>
@@ -60,6 +57,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useThemeStore } from '@/stores/theme'
 import type { Theme } from '@/types/theme'
+import AppTooltip from '@/components/AppTooltip.vue'
 
 interface Props {
   theme: Theme

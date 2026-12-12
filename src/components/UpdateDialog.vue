@@ -47,12 +47,16 @@
 
             <!-- 下载进度 -->
             <div v-if="updateStore.downloading" class="download-progress">
-              <div class="progress-track">
-                <div
+              <ProgressRoot
+                class="progress-track"
+                :model-value="progressPercent"
+                :get-value-text="() => progressText"
+              >
+                <ProgressIndicator
                   class="progress-fill"
                   :style="{ width: progressPercent + '%' }"
-                ></div>
-              </div>
+                />
+              </ProgressRoot>
               <p class="progress-text">{{ progressText }}</p>
             </div>
           </div>
@@ -91,6 +95,8 @@ import {
   DialogPortal,
   DialogRoot,
   DialogTitle,
+  ProgressIndicator,
+  ProgressRoot,
 } from 'reka-ui'
 import { useUpdateStore } from '@/stores/update'
 

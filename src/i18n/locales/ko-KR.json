@@ -1,7 +1,9 @@
 {
   "nav": {
     "themes": "테마",
-    "settings": "설정"
+    "settings": "설정",
+    "store": "스토어",
+    "about": "정보"
   },
   "themes": {
     "title": "테마 목록",
@@ -109,7 +111,8 @@
     "success": "성공",
     "cancel": "취소",
     "confirm": "확인",
-    "delete": "삭제"
+    "delete": "삭제",
+    "close": "닫기"
   },
   "titlebar": {
     "minimize": "최소화",
@@ -173,6 +176,94 @@
         "tip1": "음악을 재생하면 곡 정보가 자동으로 읽힙니다",
         "tip2": "테마는 실시간으로 전환되며 화면이 즉시 갱신됩니다",
         "tip3": "포트, 수신 주소, 프로세스 필터는 '설정'에서 변경할 수 있습니다"
+      }
+    }
+  },
+  "about": {
+    "title": "정보",
+    "version": "버전",
+    "description": "Windows SMTC / Linux MPRIS의 미디어 정보를 브라우저에 실시간으로 동기화합니다. OBS 브라우저 소스 등에 적합합니다.",
+    "links": {
+      "github": "GitHub 저장소",
+      "website": "공식 웹사이트",
+      "store": "테마 스토어",
+      "docs": "빌드 문서"
+    },
+    "quickStart": "빠른 시작 다시 보기",
+    "quickStartDesc": "3단계 OBS 설정 가이드를 다시 재생합니다",
+    "paths": {
+      "title": "로컬 경로 및 라이선스",
+      "themes": "테마 폴더",
+      "logs": "로그 폴더",
+      "licenses": "타사 라이선스",
+      "licensesDesc": "브라우저에서 Rust / npm 의존성 라이선스 보기",
+      "openFailed": "열기 실패: {message}",
+      "notAvailable": "데스크톱 앱에서만 사용할 수 있습니다"
+    },
+    "license": "이 프로젝트는 MIT 라이선스로 공개됩니다.",
+    "copyright": "© {year} smtc2web contributors"
+  },
+  "store": {
+    "title": "테마 스토어",
+    "description": "커뮤니티에서 만든 smtc2web 테마를 둘러보고 클릭 한 번으로 설치하세요.",
+    "search": {
+      "placeholder": "테마 이름, 설명 또는 제작자 검색…",
+      "btn": "검색"
+    },
+    "tags": {
+      "all": "전체"
+    },
+    "sort": {
+      "newest": "최신순",
+      "popular": "다운로드순",
+      "name": "이름순"
+    },
+    "empty": "조건에 맞는 테마가 없습니다",
+    "pager": {
+      "prev": "이전",
+      "next": "다음",
+      "info": "{current} / {total} 페이지 (총 {count}개)"
+    },
+    "card": {
+      "installing": "설치 중…",
+      "downloads": "다운로드 수"
+    },
+    "detail": {
+      "noScreenshot": "미리보기 이미지 없음",
+      "viewRepo": "소스 저장소 보기",
+      "versions": "버전 기록",
+      "version": "버전",
+      "size": "크기",
+      "date": "날짜",
+      "install": "다운로드 및 설치",
+      "downloading": "다운로드 중…",
+      "installing": "설치 중…",
+      "installed": "설치됨",
+      "installFailed": "설치 실패",
+      "source": "출처: {name}"
+    },
+    "installSuccess": "테마를 설치했습니다! 「테마」 페이지에서 전환하여 사용하세요.",
+    "installError": "설치 실패: {message}",
+    "loadError": "테마 스토어를 불러오지 못했습니다: {message}",
+    "sources": {
+      "label": "소스",
+      "all": "모든 스토어",
+      "official": "공식",
+      "manage": "스토어 관리",
+      "title": "스토어 소스 관리",
+      "hint": "공식 소스는 기본 제공됩니다. smtc2web 테마 스토어 API와 호환되는 HTTPS 소스를 여러 개 추가할 수 있습니다.",
+      "addTitle": "스토어 소스 추가",
+      "name": "이름",
+      "namePlaceholder": "예: 내 테마 스토어",
+      "url": "주소",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "추가",
+      "delete": "삭제",
+      "errors": {
+        "invalidName": "스토어 소스 이름을 입력하세요",
+        "invalidUrl": "유효한 HTTPS 주소를 입력하세요",
+        "duplicate": "이미 존재하는 스토어 소스입니다",
+        "saveFailed": "스토어 소스를 저장하지 못했습니다"
       }
     }
   }

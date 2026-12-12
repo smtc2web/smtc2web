@@ -1,7 +1,9 @@
 {
   "nav": {
     "themes": "主題",
-    "settings": "設定"
+    "settings": "設定",
+    "store": "商店",
+    "about": "關於"
   },
   "themes": {
     "title": "主題列表",
@@ -109,7 +111,8 @@
     "success": "成功",
     "cancel": "取消",
     "confirm": "確認",
-    "delete": "刪除"
+    "delete": "刪除",
+    "close": "關閉"
   },
   "titlebar": {
     "minimize": "最小化",
@@ -173,6 +176,94 @@
         "tip1": "播放任意歌曲即可自動讀取曲目資訊",
         "tip2": "主題可熱切換，畫面會立即重新整理",
         "tip3": "連接埠、監聽位址與行程篩選都能在「設定」中調整"
+      }
+    }
+  },
+  "about": {
+    "title": "關於",
+    "version": "版本",
+    "description": "將 Windows SMTC / Linux MPRIS 的媒體資訊即時同步到瀏覽器，適用於 OBS 瀏覽器來源等場景。",
+    "links": {
+      "github": "GitHub 儲存庫",
+      "website": "官方網站",
+      "store": "主題商店",
+      "docs": "編譯文件"
+    },
+    "quickStart": "再次示範快速上手",
+    "quickStartDesc": "重新播放三步接入引導",
+    "paths": {
+      "title": "本機路徑與授權",
+      "themes": "主題目錄",
+      "logs": "日誌目錄",
+      "licenses": "第三方開源授權",
+      "licensesDesc": "在瀏覽器中查看 Rust / npm 相依套件的授權條款",
+      "openFailed": "開啟失敗：{message}",
+      "notAvailable": "僅在桌面應用程式中可用"
+    },
+    "license": "本專案以 MIT 授權條款開源發布。",
+    "copyright": "© {year} smtc2web contributors"
+  },
+  "store": {
+    "title": "主題商店",
+    "description": "瀏覽社群製作的 smtc2web 主題，一鍵下載安裝。",
+    "search": {
+      "placeholder": "搜尋主題名稱、描述或作者…",
+      "btn": "搜尋"
+    },
+    "tags": {
+      "all": "全部"
+    },
+    "sort": {
+      "newest": "最近更新",
+      "popular": "下載最多",
+      "name": "名稱排序"
+    },
+    "empty": "沒有找到符合條件的主题",
+    "pager": {
+      "prev": "上一頁",
+      "next": "下一頁",
+      "info": "第 {current} / {total} 頁（共 {count} 個主題）"
+    },
+    "card": {
+      "installing": "安裝中…",
+      "downloads": "下載次數"
+    },
+    "detail": {
+      "noScreenshot": "暫無預覽圖",
+      "viewRepo": "查看原始碼儲存庫",
+      "versions": "版本歷史",
+      "version": "版本",
+      "size": "大小",
+      "date": "發布日期",
+      "install": "下載安裝",
+      "downloading": "下載中…",
+      "installing": "安裝中…",
+      "installed": "已安裝",
+      "installFailed": "安裝失敗",
+      "source": "來源：{name}"
+    },
+    "installSuccess": "主題安裝成功！請在「主題」頁面中切換使用。",
+    "installError": "安裝失敗：{message}",
+    "loadError": "載入主題商店失敗：{message}",
+    "sources": {
+      "label": "商店來源",
+      "all": "全部商店來源",
+      "official": "官方",
+      "manage": "管理商店來源",
+      "title": "管理商店來源",
+      "hint": "官方來源內建；你也可以新增多個相容 smtc2web 主題商店介面的 HTTPS 來源。",
+      "addTitle": "新增商店來源",
+      "name": "名稱",
+      "namePlaceholder": "例如：我的主題商店",
+      "url": "位址",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "新增",
+      "delete": "刪除",
+      "errors": {
+        "invalidName": "請填寫商店來源名稱",
+        "invalidUrl": "請輸入有效的 HTTPS 位址",
+        "duplicate": "該商店來源已存在",
+        "saveFailed": "儲存商店來源失敗"
       }
     }
   }

@@ -3,7 +3,7 @@ authors = ["smtc2web Contributors"]
 description = "An software can let OBS show playing media."
 edition = "2024"
 name = "smtc2web"
-version = "0.7.3"
+version = "1.0.0+beta.3"
 license = "MIT"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -21,6 +21,8 @@ name = "smtc2web_lib"
 
 [build-dependencies]
 tauri-build = {version = "2", features = [] }
+# build.rs 需要读取 release-codename.json 与语言包
+serde_json = "1"
 
 [dependencies]
 base64 = "0.22"

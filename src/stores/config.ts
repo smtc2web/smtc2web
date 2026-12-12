@@ -15,6 +15,7 @@ export const useConfigStore = defineStore("config", () => {
     lightweight_mode: false,
     font_family:
       '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif',
+    store_sources: [],
   });
 
   const loading = ref(false);

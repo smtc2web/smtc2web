@@ -1,7 +1,9 @@
 {
   "nav": {
     "themes": "Themen",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "store": "Store",
+    "about": "Info"
   },
   "themes": {
     "title": "Themenliste",
@@ -109,7 +111,8 @@
     "success": "Erfolg",
     "cancel": "Abbrechen",
     "confirm": "Bestätigen",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "close": "Schließen"
   },
   "titlebar": {
     "minimize": "Minimieren",
@@ -173,6 +176,94 @@
         "tip1": "Titelinformationen werden beim Abspielen automatisch gelesen",
         "tip2": "Themen lassen sich live wechseln, die Ausgabe aktualisiert sich sofort",
         "tip3": "Port, Adresse und Prozessfilter können Sie in den Einstellungen ändern"
+      }
+    }
+  },
+  "about": {
+    "title": "Über",
+    "version": "Version",
+    "description": "Synchronisiert Medieninformationen von Windows SMTC / Linux MPRIS in Echtzeit mit deinem Browser – ideal für OBS-Browserquellen.",
+    "links": {
+      "github": "GitHub-Repository",
+      "website": "Offizielle Website",
+      "store": "Theme-Store",
+      "docs": "Build-Dokumentation"
+    },
+    "quickStart": "Schnellstart erneut anzeigen",
+    "quickStartDesc": "Die dreistufige OBS-Einrichtungsanleitung erneut abspielen",
+    "paths": {
+      "title": "Lokale Pfade & Lizenzen",
+      "themes": "Theme-Ordner",
+      "logs": "Protokollordner",
+      "licenses": "Lizenzen von Drittanbietern",
+      "licensesDesc": "Lizenzen der Rust- / npm-Abhängigkeiten im Browser anzeigen",
+      "openFailed": "Öffnen fehlgeschlagen: {message}",
+      "notAvailable": "Nur in der Desktop-App verfügbar"
+    },
+    "license": "Dieses Projekt wird unter der MIT-Lizenz veröffentlicht.",
+    "copyright": "© {year} smtc2web contributors"
+  },
+  "store": {
+    "title": "Theme-Store",
+    "description": "Durchstöbere von der Community erstellte smtc2web-Themes und installiere sie mit einem Klick.",
+    "search": {
+      "placeholder": "Themename, Beschreibung oder Autor suchen…",
+      "btn": "Suchen"
+    },
+    "tags": {
+      "all": "Alle"
+    },
+    "sort": {
+      "newest": "Zuletzt aktualisiert",
+      "popular": "Beliebteste",
+      "name": "Nach Name"
+    },
+    "empty": "Keine passenden Themes gefunden",
+    "pager": {
+      "prev": "Zurück",
+      "next": "Weiter",
+      "info": "Seite {current} von {total} ({count} Themen)"
+    },
+    "card": {
+      "installing": "Wird installiert…",
+      "downloads": "Downloads"
+    },
+    "detail": {
+      "noScreenshot": "Keine Vorschau verfügbar",
+      "viewRepo": "Quell-Repository ansehen",
+      "versions": "Versionsverlauf",
+      "version": "Version",
+      "size": "Größe",
+      "date": "Datum",
+      "install": "Herunterladen & installieren",
+      "downloading": "Wird heruntergeladen…",
+      "installing": "Wird installiert…",
+      "installed": "Installiert",
+      "installFailed": "Installation fehlgeschlagen",
+      "source": "Quelle: {name}"
+    },
+    "installSuccess": "Theme erfolgreich installiert! Wechsle auf der Seite „Themen“ zum Verwenden.",
+    "installError": "Installation fehlgeschlagen: {message}",
+    "loadError": "Laden des Theme-Stores fehlgeschlagen: {message}",
+    "sources": {
+      "label": "Quellen",
+      "all": "Alle Quellen",
+      "official": "Offiziell",
+      "manage": "Quellen verwalten",
+      "title": "Store-Quellen verwalten",
+      "hint": "Die offizielle Quelle ist integriert. Du kannst mehrere HTTPS-Quellen hinzufügen, die mit der smtc2web-Theme-Store-API kompatibel sind.",
+      "addTitle": "Quelle hinzufügen",
+      "name": "Name",
+      "namePlaceholder": "z. B. Mein Theme-Store",
+      "url": "Adresse",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "Hinzufügen",
+      "delete": "Löschen",
+      "errors": {
+        "invalidName": "Bitte gib einen Namen für die Quelle ein",
+        "invalidUrl": "Bitte gib eine gültige HTTPS-Adresse ein",
+        "duplicate": "Diese Quelle existiert bereits",
+        "saveFailed": "Speichern der Store-Quellen fehlgeschlagen"
       }
     }
   }

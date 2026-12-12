@@ -19,56 +19,101 @@
       </form>
     </header>
 
-    <!-- 工具栏：标签筛选 + 排序 -->
+    <!-- 工具栏：标签筛选 + 商店源 + 排序 -->
     <div class="store-toolbar">
-      <div class="store-tags">
-        <button
-          type="button"
-          class="chip"
-          :class="{ active: !filters.tag }"
-          @click="store.setTag('')"
-        >
+      <ToggleGroupRoot
+        type="single"
+        class="store-tags"
+        :model-value="filters.tag || ALL_TAGS"
+        @update:model-value="onTagChange"
+      >
+        <ToggleGroupItem :value="ALL_TAGS" class="chip">
           {{ t('store.tags.all') }}
-        </button>
-        <button
+        </ToggleGroupItem>
+        <ToggleGroupItem
           v-for="item in tags"
           :key="item.tag"
-          type="button"
+          :value="item.tag"
           class="chip"
-          :class="{ active: filters.tag === item.tag }"
-          @click="store.setTag(item.tag)"
         >
           {{ item.tag }}
           <span class="chip-count">{{ item.count }}</span>
-        </button>
-      </div>
-      <SelectRoot :model-value="filters.sort" @update:model-value="onSortChange">
-        <SelectTrigger class="store-sort">
-          {{ currentSortLabel }}
-        </SelectTrigger>
-        <SelectPortal>
-          <SelectContent
-            class="store-sort-menu"
-            position="popper"
-            align="end"
-            :side-offset="4"
-          >
-            <SelectViewport>
-              <SelectItem
-                v-for="option in SORT_OPTIONS"
-                :key="option.value"
-                :value="option.value"
-                class="store-sort-item"
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
+      <div class="store-toolbar__actions">
+        <div class="store-source-select">
+          <font-awesome-icon icon="store" class="store-source-select__icon" />
+          <SelectRoot :model-value="sourceFilter" @update:model-value="onSourceChange">
+            <SelectTrigger class="store-sort store-source-select__trigger" :title="currentSourceUrl">
+              <span class="store-source-select__label">{{ currentSourceLabel }}</span>
+            </SelectTrigger>
+            <SelectPortal>
+              <SelectContent
+                class="store-sort-menu"
+                position="popper"
+                align="end"
+                :side-offset="4"
               >
-                <SelectItemIndicator class="store-sort-item__check">
-                  <font-awesome-icon icon="check" />
-                </SelectItemIndicator>
-                <SelectItemText>{{ t(option.label) }}</SelectItemText>
-              </SelectItem>
-            </SelectViewport>
-          </SelectContent>
-        </SelectPortal>
-      </SelectRoot>
+                <SelectViewport>
+                  <SelectItem value="all" class="store-sort-item">
+                    <SelectItemIndicator class="store-sort-item__check">
+                      <font-awesome-icon icon="check" />
+                    </SelectItemIndicator>
+                    <SelectItemText>{{ t('store.sources.all') }}</SelectItemText>
+                  </SelectItem>
+                  <SelectItem
+                    v-for="source in sources"
+                    :key="source.id"
+                    :value="source.id"
+                    class="store-sort-item"
+                  >
+                    <SelectItemIndicator class="store-sort-item__check">
+                      <font-awesome-icon icon="check" />
+                    </SelectItemIndicator>
+                    <SelectItemText>{{ source.name }}</SelectItemText>
+                  </SelectItem>
+                </SelectViewport>
+              </SelectContent>
+            </SelectPortal>
+          </SelectRoot>
+          <AppTooltip :content="t('store.sources.manage')">
+            <button
+              type="button"
+              class="store-source-select__manage"
+              @click="sourcesDialogVisible = true"
+            >
+              <font-awesome-icon icon="gear" />
+            </button>
+          </AppTooltip>
+        </div>
+        <SelectRoot :model-value="filters.sort" @update:model-value="onSortChange">
+          <SelectTrigger class="store-sort">
+            {{ currentSortLabel }}
+          </SelectTrigger>
+          <SelectPortal>
+            <SelectContent
+              class="store-sort-menu"
+              position="popper"
+              align="end"
+              :side-offset="4"
+            >
+              <SelectViewport>
+                <SelectItem
+                  v-for="option in SORT_OPTIONS"
+                  :key="option.value"
+                  :value="option.value"
+                  class="store-sort-item"
+                >
+                  <SelectItemIndicator class="store-sort-item__check">
+                    <font-awesome-icon icon="check" />
+                  </SelectItemIndicator>
+                  <SelectItemText>{{ t(option.label) }}</SelectItemText>
+                </SelectItem>
+              </SelectViewport>
+            </SelectContent>
+          </SelectPortal>
+        </SelectRoot>
+      </div>
     </div>
 
     <!-- 错误提示 -->
@@ -98,10 +143,10 @@
     <div v-else class="store-grid">
       <ThemeStoreCard
         v-for="theme in themes"
-        :key="theme.slug"
+        :key="`${theme.source_id}:${theme.slug}`"
         :theme="theme"
-        :installing="store.isInstalling(theme.slug)"
-        @open="openDetail(theme.slug)"
+        :installing="store.isInstalling(theme)"
+        @open="openDetail(theme)"
       />
     </div>
 
@@ -130,8 +175,15 @@
     <ThemeStoreDialog
       :visible="Boolean(selectedSlug)"
       @close="store.closeDetail()"
-      @retry="selectedSlug && store.loadDetail(selectedSlug)"
+      @retry="selectedSlug && store.loadDetail(selectedSlug, selectedSourceId)"
       @installed="onInstalled"
+    />
+
+    <!-- 商店源管理弹窗 -->
+    <StoreSourcesDialog
+      :visible="sourcesDialogVisible"
+      @close="sourcesDialogVisible = false"
+      @changed="onSourcesChanged"
     />
   </div>
 </template>
@@ -149,14 +201,21 @@ import {
   SelectRoot,
   SelectTrigger,
   SelectViewport,
+  ToggleGroupItem,
+  ToggleGroupRoot,
 } from "reka-ui";
 import { useThemeStorePage } from "@/stores/themeStorePage";
+import { useStoreSources } from "@/stores/storeSources";
 import { useToastStore } from "@/stores/toast";
 import ThemeStoreCard from "@/components/ThemeStoreCard.vue";
 import ThemeStoreDialog from "@/components/ThemeStoreDialog.vue";
+import StoreSourcesDialog from "@/components/StoreSourcesDialog.vue";
+import AppTooltip from "@/components/AppTooltip.vue";
+import type { ThemeSummary } from "@/types/store";
 
 const { t } = useI18n();
 const store = useThemeStorePage();
+const sourceStore = useStoreSources();
 const toast = useToastStore();
 
 const {
@@ -168,10 +227,17 @@ const {
   errorMsg,
   filters,
   tags,
+  sourceFilter,
   selectedSlug,
+  selectedSourceId,
 } = storeToRefs(store);
+const { sources } = storeToRefs(sourceStore);
 
 const searchInput = ref(filters.value.q || "");
+const ALL_TAGS = "__all__";
+const sourcesDialogVisible = ref(false);
+// 离开页面时 reset 会修改被 watch 的状态，避免再触发一轮网络请求。
+let leaving = false;
 
 const SORT_OPTIONS = [
   { value: "newest", label: "store.sort.newest" },
@@ -187,9 +253,31 @@ const currentSortLabel = computed(
     ),
 );
 
+function onTagChange(value: unknown) {
+  if (typeof value !== "string") return;
+  store.setTag(value === ALL_TAGS ? "" : value);
+}
+
 function onSortChange(value: unknown) {
   if (typeof value === "string") store.setSort(value);
 }
+
+function onSourceChange(value: unknown) {
+  if (typeof value === "string") store.setSourceFilter(value);
+}
+
+const currentSourceLabel = computed(() => {
+  if (sourceFilter.value === "all") return t("store.sources.all");
+  return (
+    sources.value.find((source) => source.id === sourceFilter.value)?.name ??
+    t("store.sources.all")
+  );
+});
+
+const currentSourceUrl = computed(() => {
+  if (sourceFilter.value === "all") return "";
+  return sources.value.find((source) => source.id === sourceFilter.value)?.url ?? "";
+});
 
 function handleSearch() {
   store.search(searchInput.value);
@@ -200,21 +288,45 @@ function goPage(p: number) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function openDetail(slug: string) {
-  store.loadDetail(slug);
+function openDetail(theme: ThemeSummary) {
+  store.loadDetail(theme.slug, theme.source_id);
 }
 
 function onInstalled() {
   toast.success(t("store.installSuccess"));
 }
 
+/** 商店源增删后刷新列表与标签；当前筛选源被删除时回退到全部。 */
+function onSourcesChanged() {
+  if (
+    sourceFilter.value !== "all" &&
+    !sources.value.some((source) => source.id === sourceFilter.value)
+  ) {
+    store.setSourceFilter("all");
+    return;
+  }
+  store.loadThemes();
+  store.loadTags();
+}
+
 /* 筛选条件变化时自动重新加载 */
 watch(
-  () => [filters.value.q, filters.value.tag, filters.value.sort, page.value],
+  () => [
+    filters.value.q,
+    filters.value.tag,
+    filters.value.sort,
+    page.value,
+    sourceFilter.value,
+  ],
   () => {
-    store.loadThemes();
+    if (!leaving) store.loadThemes();
   },
 );
+
+/* 切换商店源时标签计数也要重新聚合 */
+watch(sourceFilter, () => {
+  if (!leaving) store.loadTags();
+});
 
 onMounted(async () => {
   await Promise.all([store.loadThemes(), store.loadTags()]);
@@ -222,6 +334,7 @@ onMounted(async () => {
 
 // 路由离开动画结束后再释放数据，避免离场帧突然变成空状态。
 onBeforeUnmount(() => {
+  leaving = true;
   store.reset();
 });
 </script>
@@ -281,6 +394,78 @@ onBeforeUnmount(() => {
   gap: var(--ui-space-md);
 }
 
+.store-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  flex-shrink: 0;
+}
+
+/* 商店源：图标 + 紧凑下拉 + 管理按钮，合成一个整体 */
+.store-source-select {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-bg-primary);
+  color: var(--ui-text-secondary);
+  overflow: hidden;
+  transition: border-color var(--ui-transition-fast);
+}
+
+.store-source-select:hover,
+.store-source-select:focus-within {
+  border-color: var(--ui-border-hover);
+}
+
+.store-source-select__icon {
+  padding: 0 0 0 9px;
+  font-size: 12px;
+}
+
+.store-source-select .store-source-select__trigger {
+  height: 100%;
+  padding: 0 24px 0 6px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  max-width: 160px;
+}
+
+.store-source-select__trigger:focus-visible,
+.store-source-select__trigger[data-state="open"] {
+  border-color: transparent;
+}
+
+.store-source-select__label {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.store-source-select__manage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--ui-border);
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--ui-transition-fast);
+}
+
+.store-source-select__manage:hover {
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-secondary);
+}
+
 .store-tags {
   display: flex;
   flex-wrap: wrap;
@@ -307,7 +492,7 @@ onBeforeUnmount(() => {
   color: var(--ui-text-primary);
 }
 
-.chip.active {
+.chip[data-state='on'] {
   border-color: var(--ui-accent);
   color: var(--ui-text-primary);
   background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-bg-secondary));
@@ -495,6 +680,12 @@ onBeforeUnmount(() => {
 
   .store-toolbar {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .store-toolbar__actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 

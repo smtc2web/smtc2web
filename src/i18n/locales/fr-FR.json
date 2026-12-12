@@ -1,7 +1,9 @@
 {
   "nav": {
     "themes": "Thèmes",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "store": "Boutique",
+    "about": "À propos"
   },
   "themes": {
     "title": "Liste des thèmes",
@@ -109,7 +111,8 @@
     "success": "Succès",
     "cancel": "Annuler",
     "confirm": "Confirmer",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "close": "Fermer"
   },
   "titlebar": {
     "minimize": "Réduire",
@@ -173,6 +176,94 @@
         "tip1": "Les informations du morceau sont lues automatiquement pendant la lecture",
         "tip2": "Les thèmes se changent à chaud et la sortie se rafraîchit immédiatement",
         "tip3": "Le port, l'adresse d'écoute et le filtre de processus se règlent dans « Paramètres »"
+      }
+    }
+  },
+  "about": {
+    "title": "À propos",
+    "version": "Version",
+    "description": "Synchronise en temps réel les informations multimédias de Windows SMTC / Linux MPRIS vers votre navigateur — idéal pour les sources navigateur d'OBS.",
+    "links": {
+      "github": "Dépôt GitHub",
+      "website": "Site officiel",
+      "store": "Boutique de thèmes",
+      "docs": "Documentation de compilation"
+    },
+    "quickStart": "Revoir le démarrage rapide",
+    "quickStartDesc": "Rejouer le guide de configuration OBS en trois étapes",
+    "paths": {
+      "title": "Chemins locaux et licences",
+      "themes": "Dossier des thèmes",
+      "logs": "Dossier des journaux",
+      "licenses": "Licences tierces",
+      "licensesDesc": "Afficher les licences des dépendances Rust / npm dans le navigateur",
+      "openFailed": "Échec de l'ouverture : {message}",
+      "notAvailable": "Disponible uniquement dans l'application de bureau"
+    },
+    "license": "Ce projet est publié sous licence MIT.",
+    "copyright": "© {year} smtc2web contributors"
+  },
+  "store": {
+    "title": "Boutique de thèmes",
+    "description": "Parcourez les thèmes smtc2web créés par la communauté et installez-les en un clic.",
+    "search": {
+      "placeholder": "Rechercher par nom, description ou auteur…",
+      "btn": "Rechercher"
+    },
+    "tags": {
+      "all": "Tout"
+    },
+    "sort": {
+      "newest": "Plus récents",
+      "popular": "Plus téléchargés",
+      "name": "Par nom"
+    },
+    "empty": "Aucun thème correspondant",
+    "pager": {
+      "prev": "Précédent",
+      "next": "Suivant",
+      "info": "Page {current} sur {total} ({count} thèmes)"
+    },
+    "card": {
+      "installing": "Installation…",
+      "downloads": "Téléchargements"
+    },
+    "detail": {
+      "noScreenshot": "Aucun aperçu disponible",
+      "viewRepo": "Voir le dépôt source",
+      "versions": "Historique des versions",
+      "version": "Version",
+      "size": "Taille",
+      "date": "Date",
+      "install": "Télécharger et installer",
+      "downloading": "Téléchargement…",
+      "installing": "Installation…",
+      "installed": "Installé",
+      "installFailed": "Échec de l'installation",
+      "source": "Source : {name}"
+    },
+    "installSuccess": "Thème installé avec succès ! Accédez à la page « Thèmes » pour l'utiliser.",
+    "installError": "Échec de l'installation : {message}",
+    "loadError": "Échec du chargement de la boutique : {message}",
+    "sources": {
+      "label": "Sources",
+      "all": "Toutes les sources",
+      "official": "Officielle",
+      "manage": "Gérer les sources",
+      "title": "Gérer les sources de la boutique",
+      "hint": "La source officielle est intégrée. Vous pouvez ajouter plusieurs sources HTTPS compatibles avec l'API de la boutique de thèmes smtc2web.",
+      "addTitle": "Ajouter une source",
+      "name": "Nom",
+      "namePlaceholder": "ex. Ma boutique de thèmes",
+      "url": "Adresse",
+      "urlPlaceholder": "https://themes.example.com",
+      "add": "Ajouter",
+      "delete": "Supprimer",
+      "errors": {
+        "invalidName": "Veuillez saisir un nom de source",
+        "invalidUrl": "Veuillez saisir une adresse HTTPS valide",
+        "duplicate": "Cette source existe déjà",
+        "saveFailed": "Échec de l'enregistrement des sources"
       }
     }
   }

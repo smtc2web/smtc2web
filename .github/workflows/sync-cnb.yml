@@ -1,0 +1,55 @@
+name: "Sync to CNB"
+
+# 把 GitHub 仓库单向镜像到 CNB。
+# CNB 侧不要直接提交/建分支，push 模式带 --force，会被覆盖。
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["**"]
+  # 手动补跑；注意该按钮要求本文件已存在于默认分支 master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 多次推送并发时只保留最后一次，避免同时向 CNB 强推
+concurrency:
+  group: sync-cnb
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # 需要完整历史与远程分支
+          fetch-depth: 0
+
+      # checkout 只把触发分支检出为本地分支，
+      # 而 git push --all 只推本地分支，所以先补齐所有远程分支。
+      - name: prepare local branches
+        run: |
+          git fetch origin --prune "+refs/heads/*:refs/remotes/origin/*"
+          git for-each-ref --format='%(refname:short)' refs/remotes/origin \
+            | grep -v '^origin/HEAD$' \
+            | sed 's|^origin/||' \
+            | while read -r branch; do
+                git branch -f "$branch" "origin/$branch" 2>/dev/null || true
+              done
+          echo "local branches:"
+          git branch --list
+
+      - name: sync to CNB
+        uses: docker://tencentcom/git-sync
+        env:
+          # 改成实际的 CNB 目标仓库；空仓库也可直接用
+          PLUGIN_TARGET_URL: "https://cnb.cool/smtc2web/smtc2web.git"
+          PLUGIN_AUTH_TYPE: "https"
+          PLUGIN_USERNAME: "cnb"
+          # GitHub Secrets 中的 CNB 访问令牌，需目标仓库写权限
+          PLUGIN_PASSWORD: ${{ secrets.CNB_TOKEN }}
+          PLUGIN_FORCE: "true"
+          PLUGIN_PUSH_TAGS: "true"

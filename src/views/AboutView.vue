@@ -12,6 +12,11 @@
                     <p class="app-version">
                         {{ t("about.version") }}
                         <code>v{{ version }}</code>
+                        <span
+                            v-if="codename"
+                            class="app-codename"
+                            :title="t('about.codename')"
+                        >{{ codename }}</span>
                     </p>
                     <p class="app-description">{{ t("about.description") }}</p>
                 </div>
@@ -42,6 +47,36 @@
             </button>
         </section>
 
+        <section class="about-paths">
+            <h3 class="section-title">{{ t("about.paths.title") }}</h3>
+            <div class="about-links">
+                <button type="button" class="link-card" @click="openLocal('open_themes_dir')">
+                    <font-awesome-icon icon="folder-open" class="link-icon" />
+                    <span class="link-text">
+                        <span class="link-label">{{ t("about.paths.themes") }}</span>
+                        <span class="link-url" :title="paths.themes_dir">{{ paths.themes_dir || "—" }}</span>
+                    </span>
+                    <font-awesome-icon icon="external-link" class="link-arrow" />
+                </button>
+                <button type="button" class="link-card" @click="openLocal('open_logs_dir')">
+                    <font-awesome-icon icon="file-lines" class="link-icon" />
+                    <span class="link-text">
+                        <span class="link-label">{{ t("about.paths.logs") }}</span>
+                        <span class="link-url" :title="paths.logs_dir">{{ paths.logs_dir || "—" }}</span>
+                    </span>
+                    <font-awesome-icon icon="external-link" class="link-arrow" />
+                </button>
+                <button type="button" class="link-card" @click="openLocal('open_third_party_licenses')">
+                    <font-awesome-icon icon="scale-balanced" class="link-icon" />
+                    <span class="link-text">
+                        <span class="link-label">{{ t("about.paths.licenses") }}</span>
+                        <span class="link-url">{{ t("about.paths.licensesDesc") }}</span>
+                    </span>
+                    <font-awesome-icon icon="external-link" class="link-arrow" />
+                </button>
+            </div>
+        </section>
+
         <footer class="about-footer">
             <p>{{ t("about.license") }}</p>
             <p class="copyright">
@@ -55,7 +90,8 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useQuickStartStore } from "@/stores/quickStart";
-import { hasTauri, tauriInvoke } from "@/utils";
+import { useToastStore } from "@/stores/toast";
+import { getReleaseCodename, hasTauri, tauriInvoke } from "@/utils";
 
 interface AboutLink {
     icon: string;
@@ -65,9 +101,33 @@ interface AboutLink {
 
 const { t } = useI18n();
 const quickStart = useQuickStartStore();
+const toast = useToastStore();
 
 const version = ref("—");
+const codename = ref(getReleaseCodename());
 const currentYear = new Date().getFullYear();
+const paths = ref<{ themes_dir: string; logs_dir: string }>({
+    themes_dir: "",
+    logs_dir: "",
+});
+
+type LocalAction = "open_themes_dir" | "open_logs_dir" | "open_third_party_licenses";
+
+async function openLocal(action: LocalAction) {
+    if (!hasTauri()) {
+        toast.error(t("about.paths.notAvailable"));
+        return;
+    }
+    try {
+        await tauriInvoke(action);
+    } catch (e) {
+        toast.error(
+            t("about.paths.openFailed", {
+                message: e instanceof Error ? e.message : String(e),
+            })
+        );
+    }
+}
 
 const links: AboutLink[] = [
     {
@@ -112,6 +172,13 @@ onMounted(async () => {
     } catch (e) {
         console.error("读取应用版本失败:", e);
     }
+    try {
+        paths.value = await tauriInvoke<{ themes_dir: string; logs_dir: string }>(
+            "get_app_paths"
+        );
+    } catch (e) {
+        console.error("读取本地路径失败:", e);
+    }
 });
 </script>
 
@@ -155,6 +222,10 @@ onMounted(async () => {
     margin-top: var(--ui-space-xs);
     font-size: 13px;
     color: var(--ui-text-secondary);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
 .app-version code {
@@ -163,6 +234,18 @@ onMounted(async () => {
     background-color: var(--ui-bg-secondary);
     padding: 2px 8px;
     border-radius: var(--ui-radius-sm);
+}
+
+.app-codename {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--ui-accent);
+    background-color: var(--ui-bg-secondary);
+    border: 1px solid var(--ui-border);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
 }
 
 .app-description {
@@ -215,6 +298,20 @@ onMounted(async () => {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: var(--ui-space-sm);
     margin-top: var(--ui-space-lg);
+}
+
+.about-paths {
+    margin-top: var(--ui-space-lg);
+}
+
+.about-paths .about-links {
+    margin-top: var(--ui-space-sm);
+}
+
+.section-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ui-text-secondary);
 }
 
 .link-card {

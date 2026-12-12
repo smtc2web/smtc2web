@@ -62,7 +62,7 @@ impl Logger {
     }
 
     /// 获取日志目录路径
-    fn get_log_dir() -> PathBuf {
+    pub fn get_log_dir() -> PathBuf {
         let mut dir = data_dir().unwrap_or_else(|| PathBuf::from("."));
         dir.push("smtc2web");
         dir.push("logs");
