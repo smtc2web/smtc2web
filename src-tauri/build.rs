@@ -40,8 +40,13 @@ fn inject_release_codename() {
         .expect("CARGO_MANIFEST_DIR 应位于 src-tauri 目录下")
         .join(LOCALES_DIR);
 
+    // 监听目录本身（而非只监听已存在的文件）：新增语言文件时目录 mtime 变化，
+    // 构建脚本才会重跑并给新语言注入代号。只监听文件的话，新语言永远注入不到。
+    println!("cargo:rerun-if-changed={}", locales_dir.display());
+
     for locale_path in locale_files(&locales_dir) {
-        // 语言包内容变化同样要重新构建，否则代号改了却读到旧语言包。
+        // 同时监听文件内容：代号改动后重新注入依赖这一步。
+        // 注意内容改写不会改变目录 mtime，因此不会因为本脚本自己的写入而反复重跑。
         println!("cargo:rerun-if-changed={}", locale_path.display());
         if let Err(e) = write_codename(&locale_path, &codename) {
             println!(
@@ -134,9 +139,12 @@ fn write_codename(path: &Path, codename: &str) -> std::io::Result<()> {
     // 代号来自配置，按 JSON 字符串字面量转义，保证写回后仍是合法 JSON。
     // 注意不能用 to_string：serde_json 会反转义 `\"`，写回后 `"` 会破坏 JSON 字面量，
     // 控制字符也不会被转义。这里逐字符按 JSON 规则转义。
-    let encoded = json_escape(codename);
-    let escaped = encoded.trim_matches('"');
-    let updated = content.replace(CODENAME_PLACEHOLDER, escaped);
+    //
+    // json_escape 的结果本身不含首尾引号（由语言包里的字面量提供），此处不要再
+    // trim 引号：代号以 `"` 结尾时，转义产物是 `\"`，再裁掉末尾的 `"` 就只剩一个
+    // 裸反斜杠，会把后面的闭合引号转义掉，写出的语言包便不再是合法 JSON。
+    let escaped = json_escape(codename);
+    let updated = content.replace(CODENAME_PLACEHOLDER, &escaped);
 
     std::fs::write(path, updated)
 }

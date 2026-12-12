@@ -14,6 +14,7 @@
     "crowdin:download": "crowdin download",
     "typecheck": "vue-tsc --noEmit",
     "codename": "node scripts/set-codename.mjs",
+    "codename:apply": "node scripts/set-codename.mjs --apply",
     "licenses:npm": "node scripts/generate-npm-licenses.mjs",
     "licenses:cargo": "cargo about generate --manifest-path src-tauri/Cargo.toml --config src-tauri/about.toml src-tauri/licenses.hbs --output-file src-tauri/third-party-licenses/cargo.html",
     "licenses:generate": "pnpm licenses:npm && pnpm licenses:cargo"
