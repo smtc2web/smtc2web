@@ -25,8 +25,8 @@ tauri-build = {version = "2", features = [] }
 serde_json = "1"
 
 [dependencies]
-base64 = "0.22"
-dirs = "5.0"
+base64 = "0.23"
+dirs = "7.0"
 mime_guess = "2.0"
 open = "5.0"
 notify = "6"
@@ -83,10 +83,12 @@ version = "0.58"
 mpris = "2.0"
 # 启用 tray-icon 的 ksni（StatusNotifierItem）后端：libappindicator 后端不派发
 # 点击事件，启用后左键单击托盘图标才能触发 TrayIconEvent::Click。
-tray-icon = { version = "0.25", features = ["ksni"], default-features = false }
+# 版本必须与 tauri 依赖的 tray-icon 主版本保持一致，否则会分成两份、
+# 特性无法合并（ksni 不生效），Linux 托盘点击会静默失效。
+tray-icon = { version = "0.27", features = ["ksni"], default-features = false }
 
 [dev-dependencies]
-criterion = "0.5"
+criterion = "0.8"
 
 [[bench]]
 name = "core"

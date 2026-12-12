@@ -1,4 +1,6 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
+
+use criterion::{criterion_group, criterion_main, Criterion};
 use smtc2web_lib::{Song, format_duration};
 
 // Large synthetic base64 cover (~400 KB). The whole point of the /api/now
