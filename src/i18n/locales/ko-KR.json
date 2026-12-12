@@ -182,6 +182,8 @@
   "about": {
     "title": "정보",
     "version": "버전",
+    "codename": "__RELEASE_CODENAME__",
+    "codenameLabel": "릴리스 코드네임",
     "description": "Windows SMTC / Linux MPRIS의 미디어 정보를 브라우저에 실시간으로 동기화합니다. OBS 브라우저 소스 등에 적합합니다.",
     "links": {
       "github": "GitHub 저장소",

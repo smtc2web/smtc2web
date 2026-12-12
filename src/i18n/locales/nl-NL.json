@@ -182,6 +182,8 @@
   "about": {
     "title": "Over",
     "version": "Versie",
+    "codename": "__RELEASE_CODENAME__",
+    "codenameLabel": "Versiecodennaam",
     "description": "Synchroniseert media-informatie van Windows SMTC / Linux MPRIS realtime naar je browser — ideaal voor OBS-browserbronnen.",
     "links": {
       "github": "GitHub-repository",

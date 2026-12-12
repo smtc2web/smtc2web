@@ -3,11 +3,14 @@ use std::path::{Path, PathBuf};
 /// 版本代号（发行代号）的配置文件。单独成文件而不塞进 tauri.conf.json：
 /// 后者由 Tauri 严格校验，未知字段会导致构建失败。
 const CODENAME_FILE: &str = "release-codename.json";
-/// 前端回退语言包中的占位符，构建时替换为真实代号，
+/// 各语言包中的占位符，构建时替换为真实代号，
 /// 这样代号只需在配置里维护一处，又能在编译期固化进语言包，前端无需额外 IPC 或分块。
 const CODENAME_PLACEHOLDER: &str = "__RELEASE_CODENAME__";
-/// 相对仓库根目录（即 CARGO_MANIFEST_DIR 的上一级）。
-const FALLBACK_LOCALE: &str = "src/i18n/locales/zh-CN.json";
+/// 相对仓库根目录（即 CARGO_MANIFEST_DIR 的上一级）的语言包目录。
+///
+/// 这里遍历目录而不是写死清单：新增语言（`src/i18n/locales/*.json`）后无需改动本文件，
+/// 代号就会自动注入，避免出现「UI 加了新语言、代号却没跟着走」的遗漏。
+const LOCALES_DIR: &str = "src/i18n/locales";
 
 fn main() {
     inject_release_codename();
@@ -27,20 +30,50 @@ fn inject_release_codename() {
         .map(|v| v.trim().to_string())
         .unwrap_or(codename);
 
-    // 交给 Vite：纯网页预览等非 Tauri 构建同样能拿到代号。
+    // 交给 Rust 侧：可通过 env! 读取代号（此前还输出过 VITE_APP_RELEASE_CODENAME，
+    // 但 cargo 的 rustc-env 不会传给独立的 Vite 进程，前端始终读不到，已移除；
+    // 前端统一从语言包的 about.codename 取号）。
     println!("cargo:rustc-env=SMTC2WEB_RELEASE_CODENAME={codename}");
-    println!("cargo:rustc-env=VITE_APP_RELEASE_CODENAME={codename}");
 
-    let locale_path = manifest_dir
+    let locales_dir = manifest_dir
         .parent()
         .expect("CARGO_MANIFEST_DIR 应位于 src-tauri 目录下")
-        .join(FALLBACK_LOCALE);
-    if let Err(e) = write_codename(&locale_path, &codename) {
-        println!(
-            "cargo:warning=写入版本代号到 {} 失败：{e}",
-            locale_path.display()
-        );
+        .join(LOCALES_DIR);
+
+    for locale_path in locale_files(&locales_dir) {
+        // 语言包内容变化同样要重新构建，否则代号改了却读到旧语言包。
+        println!("cargo:rerun-if-changed={}", locale_path.display());
+        if let Err(e) = write_codename(&locale_path, &codename) {
+            println!(
+                "cargo:warning=写入版本代号到 {} 失败：{e}",
+                locale_path.display()
+            );
+        }
     }
+}
+
+/// 列出语言包目录下的全部 `*.json`（按文件名排序，保证构建输出稳定）。
+///
+/// 目录缺失时返回空列表并告警，不中断构建——与「配置缺失仅告警」的既有约定一致。
+fn locale_files(dir: &Path) -> Vec<PathBuf> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            println!(
+                "cargo:warning=读取语言包目录 {} 失败：{e}",
+                dir.display()
+            );
+            return Vec::new();
+        }
+    };
+
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .collect();
+    files.sort();
+    files
 }
 
 /// 读取 `release-codename.json` 的 `codename`；文件缺失或格式错误时返回空串（不中断构建）。

@@ -15,7 +15,7 @@
                         <span
                             v-if="codename"
                             class="app-codename"
-                            :title="t('about.codename')"
+                            :title="t('about.codenameLabel')"
                         >{{ codename }}</span>
                     </p>
                     <p class="app-description">{{ t("about.description") }}</p>
@@ -87,11 +87,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useQuickStartStore } from "@/stores/quickStart";
 import { useToastStore } from "@/stores/toast";
-import { getReleaseCodename, hasTauri, tauriInvoke } from "@/utils";
+import { hasTauri, tauriInvoke } from "@/utils";
 
 interface AboutLink {
     icon: string;
@@ -104,7 +104,18 @@ const quickStart = useQuickStartStore();
 const toast = useToastStore();
 
 const version = ref("—");
-const codename = ref(getReleaseCodename());
+/** 与 src-tauri/build.rs 的 CODENAME_PLACEHOLDER 保持一致。 */
+const RELEASE_CODENAME_PLACEHOLDER = "__RELEASE_CODENAME__";
+/**
+ * 发行代号。由 src-tauri/build.rs 在编译期注入各语言包的 about.codename，
+ * 因此代号本身无需随语言翻译：每种语言拿到的是同一个值。
+ * 未配置代号时占位符被替换为空串，这里自然隐藏。
+ */
+const codename = computed(() => {
+    const trimmed = String(t("about.codename")).trim();
+    // 纯网页预览等未经 Cargo 构建的场景会原样保留占位符，此时视为「未配置」。
+    return trimmed === RELEASE_CODENAME_PLACEHOLDER ? "" : trimmed;
+});
 const currentYear = new Date().getFullYear();
 const paths = ref<{ themes_dir: string; logs_dir: string }>({
     themes_dir: "",

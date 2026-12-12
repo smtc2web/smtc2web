@@ -182,6 +182,8 @@
   "about": {
     "title": "このアプリについて",
     "version": "バージョン",
+    "codename": "__RELEASE_CODENAME__",
+    "codenameLabel": "リリースコードネーム",
     "description": "Windows SMTC / Linux MPRIS のメディア情報をリアルタイムでブラウザに同期します。OBS のブラウザソースなどに最適です。",
     "links": {
       "github": "GitHub リポジトリ",

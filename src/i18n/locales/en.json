@@ -8,7 +8,8 @@
   "about": {
     "title": "About",
     "version": "Version",
-    "codename": "Release codename",
+    "codename": "__RELEASE_CODENAME__",
+    "codenameLabel": "Release codename",
     "description": "Syncs media info from Windows SMTC / Linux MPRIS to your browser in real time — ideal for OBS browser sources.",
     "links": {
       "github": "GitHub Repository",
