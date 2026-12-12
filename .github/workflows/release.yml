@@ -159,17 +159,32 @@ jobs:
             { installer: 'smtc2web_' + version + '_aarch64.AppImage', keys: ['linux-aarch64-appimage'] },
           ];
 
+          const missing = [];
           for (const entry of entries) {
             const sigPath = './release-assets/' + entry.installer + '.sig';
-            if (!fs.existsSync(sigPath)) continue;
+            if (!fs.existsSync(sigPath)) { missing.push(entry.installer); continue; }
             const signature = fs.readFileSync(sigPath, 'utf-8').trim();
+            if (!signature) { missing.push(entry.installer + ' (空签名)'); continue; }
             const url = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + entry.installer;
             for (const key of entry.keys) {
               manifest.platforms[key] = { signature, url };
             }
           }
 
+          // 没有任何平台时绝不上传：空清单会被更新器当成「无可用更新」，
+          // 且以 --clobber 覆盖掉已有的可用清单，导致全体用户再也收不到更新。
+          if (Object.keys(manifest.platforms).length === 0) {
+            console.error('::error::未能从签名文件生成任何平台条目，拒绝覆盖 latest.json');
+            console.error('缺少的签名文件: ' + (missing.join(', ') || '(无)'));
+            process.exit(1);
+          }
+          if (missing.length > 0) {
+            // 允许部分平台缺失（例如某个架构构建失败），但要在日志里明确可见。
+            console.warn('::warning::以下安装包缺少签名，已跳过: ' + missing.join(', '));
+          }
+
           fs.writeFileSync('./release-assets/latest.json', JSON.stringify(manifest, null, 2));
+          console.log('已生成 latest.json，平台条目: ' + Object.keys(manifest.platforms).join(', '));
           "
 
           gh release upload "$TAG" --repo "${{ github.repository }}" ./release-assets/latest.json --clobber
