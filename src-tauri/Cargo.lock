@@ -4356,7 +4356,7 @@ checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
 name = "smtc2web"
 version = "1.0.0+beta.3"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "criterion",
  "dirs 5.0.1",
