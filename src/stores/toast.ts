@@ -45,6 +45,16 @@ export const useToastStore = defineStore('toast', () => {
     // confirm 类型的 toast 不会自动消失
     const duration = type === 'confirm' ? 0 : (options.duration ?? defaultDuration.value)
 
+    // 防止重复弹窗：同类型、同标题、同文案的 toast 还在展示时直接复用现有条目。
+    // 多个入口会广播同一个结果（如商店安装成功），没有这层去重会叠加出
+    // 一模一样的吐司（见「重复吐司弹窗」Bug）。
+    const existing = toasts.value.find(
+      t => t.type === type && t.message === message && t.title === options.title
+    )
+    if (existing) {
+      return existing.id
+    }
+
     const toast: Toast = {
       id,
       type,
@@ -118,12 +128,8 @@ export const useToastStore = defineStore('toast', () => {
     },
     title?: string
   ): string {
-    // 检查是否已存在 confirm 类型的 toast，防止重复弹窗
-    const existingConfirm = toasts.value.find(t => t.type === 'confirm')
-    if (existingConfirm) {
-      return existingConfirm.id
-    }
-
+    // 重复弹窗防护统一由 addToast 按「类型+标题+文案」去重：
+    // 同一条确认不会叠加；删除不同主题这类内容不同的确认可并存。
     return addToast(message, 'confirm', {
       title,
       actions: {

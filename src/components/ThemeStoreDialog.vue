@@ -126,7 +126,6 @@ import {
   DialogTitle,
 } from "reka-ui";
 import { useThemeStorePage } from "@/stores/themeStorePage";
-import { useToastStore } from "@/stores/toast";
 import { storeToRefs } from "pinia";
 import StoreInstallButton from "@/components/StoreInstallButton.vue";
 
@@ -143,7 +142,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const store = useThemeStorePage();
-const toast = useToastStore();
 const { detail, detailLoading, detailError } = storeToRefs(store);
 
 function formatSize(bytes: number): string {
@@ -153,7 +151,8 @@ function formatSize(bytes: number): string {
 }
 
 function handleInstalled(_folderName: string) {
-  toast.success(t("store.installSuccess"));
+  // 安装成功的提示由父视图（ThemeStoreView.onInstalled）统一弹出。
+  // 这里不能再发一条，否则同文案吐司会重复出现（见「重复吐司弹窗」Bug）。
   emit("installed");
   emit("close");
 }

@@ -1,8 +1,14 @@
 <template>
+  <!--
+    disable-window-blur-pause：Reka UI 默认在窗口失焦时暂停自动关闭计时。
+    本应用的典型用法是配合 OBS 使用，界面窗口经常处于未聚焦状态，若不禁用，
+    吐司会停在进度条中途永不收起（见「弹出吐司弹窗一定时间后未收起」Bug）。
+  -->
   <ToastProvider
     :swipe-direction="'right'"
     :duration="defaultDuration"
     :label="'Notifications'"
+    :disable-window-blur-pause="true"
   >
     <Teleport to="body">
       <div class="toast-container" :class="position">
