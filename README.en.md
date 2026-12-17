@@ -147,7 +147,7 @@ cargo check      # Rust check, run inside src-tauri
 cargo clippy -- -D warnings
 ```
 
-Windows needs the MSVC build tools and the WebView2 runtime; Linux needs system dependencies such as webkit2gtk-4.1. Full build docs are at <https://smtc2web.org/wiki/compile>.
+Windows needs the MSVC build tools and the WebView2 runtime; Linux needs system dependencies such as webkit2gtk-4.1. Full build docs are at <https://smtc2web.org/wiki/guide/compile>.
 
 Recommended IDEs:
 

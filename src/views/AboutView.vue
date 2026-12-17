@@ -152,7 +152,7 @@ const links: AboutLink[] = [
     {
         icon: "book",
         labelKey: "about.links.docs",
-        url: "https://smtc2web.org/wiki/compile",
+        url: "https://smtc2web.org/wiki/guide/compile",
     },
 ];
 

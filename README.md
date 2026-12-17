@@ -146,7 +146,7 @@ cargo check      # 在 src-tauri 目录下检查 Rust
 cargo clippy -- -D warnings
 ```
 
-Windows 需要 MSVC 生成工具与 WebView2 运行时，Linux 需要 webkit2gtk-4.1 等系统依赖。完整构建说明见 <https://smtc2web.org/wiki/compile>。
+Windows 需要 MSVC 生成工具与 WebView2 运行时，Linux 需要 webkit2gtk-4.1 等系统依赖。完整构建说明见 <https://smtc2web.org/wiki/guide/compile>。
 
 推荐 IDE：
 
