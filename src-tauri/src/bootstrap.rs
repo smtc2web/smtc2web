@@ -214,6 +214,9 @@ pub fn run() {
                 // 轻量模式：启动即销毁窗口，不保留 WebView 内存，仅驻留托盘
                 log_info!("轻量模式：启动时销毁窗口，仅保留后台进程");
                 let _ = window.destroy();
+                // 销毁刚发生时的 Destroyed 事件可能早于事件循环启动，这里直接补一次回收（issue #51）。
+                #[cfg(target_os = "linux")]
+                crate::window::schedule_webkit_process_cleanup(app.handle());
             } else {
                 attach_close_behavior(&window);
 
@@ -233,7 +236,21 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_app_handle, event| {
+        .run(|app_handle, event| {
+            // 轻量模式（issue #51）：Linux 上窗口销毁后 WebKitGTK 的辅助进程
+            // 可能滞留内存，统一在 Destroyed 事件里做兜底回收（内部会校验
+            // 轻量模式与「无存活 WebView 窗口」，其余平台为空实现）。
+            #[cfg(target_os = "linux")]
+            if let tauri::RunEvent::WindowEvent {
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } = &event
+            {
+                crate::window::schedule_webkit_process_cleanup(app_handle);
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = &app_handle;
+
             // 轻量模式销毁最后一个窗口时会请求退出；拦截以继续驻留托盘。
             // code 为 Some 的是 app.exit()/restart() 等主动退出，需放行。
             if let tauri::RunEvent::ExitRequested {

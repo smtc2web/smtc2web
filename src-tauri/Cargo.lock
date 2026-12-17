@@ -4143,6 +4143,7 @@ dependencies = [
  "chrono",
  "criterion",
  "dirs",
+ "libc",
  "mime_guess",
  "mpris",
  "named-lock",

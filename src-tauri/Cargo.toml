@@ -81,6 +81,8 @@ version = "0.58"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 mpris = "2.0"
+# 轻量模式回收 WebKit 辅助进程时发送信号用（issue #51，已在依赖树中，提为直接依赖）。
+libc = "0.2"
 # 启用 tray-icon 的 ksni（StatusNotifierItem）后端：libappindicator 后端不派发
 # 点击事件，启用后左键单击托盘图标才能触发 TrayIconEvent::Click。
 # 版本必须与 tauri 依赖的 tray-icon 主版本保持一致，否则会分成两份、
