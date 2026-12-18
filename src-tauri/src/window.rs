@@ -257,18 +257,21 @@ pub(crate) fn apply_window_rounded_corners<R: Runtime>(window: &WebviewWindow<R>
     }
 }
 
+/// 当前配置是否启用轻量模式。
+fn lightweight_mode_enabled() -> bool {
+    APP_STATE
+        .lock()
+        .ok()
+        .and_then(|state| state.config.lock().ok().map(|c| c.lightweight_mode))
+        .unwrap_or(false)
+}
+
 /// 统一窗口关闭行为：轻量模式销毁窗口以释放 WebView 内存，否则隐藏到托盘。
 pub(crate) fn attach_close_behavior<R: Runtime>(window: &WebviewWindow<R>) {
     let window_clone = window.clone();
     window.on_window_event(move |event| {
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            let lightweight = APP_STATE
-                .lock()
-                .ok()
-                .and_then(|state| state.config.lock().ok().map(|c| c.lightweight_mode))
-                .unwrap_or(false);
-
-            if !lightweight {
+            if !lightweight_mode_enabled() {
                 api.prevent_close();
                 let _ = window_clone.hide();
             } else {
@@ -278,49 +281,103 @@ pub(crate) fn attach_close_behavior<R: Runtime>(window: &WebviewWindow<R>) {
     });
 }
 
+/// Linux 轻量模式窗口生命周期代数。
+///
+/// 每次显示/重建窗口或安排回收都会递增；延时回收线程只在自己的代数仍是最新时
+/// 才动手，因此同一轮窗口销毁触发的多次回收（启动路径 + Destroyed 事件）只会
+/// 执行一次，窗口重新打开后旧的回收任务也会自动作废。
+#[cfg(target_os = "linux")]
+static WEBKIT_CLEANUP_EPOCH: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// 串行化 Linux 上的窗口重建与 WebKit 辅助进程回收，避免回收线程在
+/// 「确认无窗口」与「发送信号」之间刚好有新窗口被创建，误杀新界面的进程。
+#[cfg(target_os = "linux")]
+static WEBKIT_LIFECYCLE_LOCK: std::sync::LazyLock<Mutex<()>> =
+    std::sync::LazyLock::new(|| Mutex::new(()));
+
+/// 取消尚未执行的 Linux WebKit 辅助进程回收。
+#[cfg(target_os = "linux")]
+fn cancel_pending_webkit_cleanup() {
+    WEBKIT_CLEANUP_EPOCH.fetch_add(1, Ordering::SeqCst);
+}
+
+/// 持有窗口生命周期锁，并把待执行的 WebKit 回收作废。
+#[cfg(target_os = "linux")]
+fn lock_window_lifecycle() -> std::sync::MutexGuard<'static, ()> {
+    cancel_pending_webkit_cleanup();
+    WEBKIT_LIFECYCLE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// 回收辅助进程后把 glibc 缓存中的空闲堆页还给系统，避免销毁 WebView 后
+/// 主进程仍保留一大块已释放但未归还的常驻内存。
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn trim_process_heap() {
+    // SAFETY: malloc_trim 只整理当前进程的堆，参数 0 表示尽可能释放空闲页。
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
+#[cfg(all(target_os = "linux", not(target_env = "gnu")))]
+fn trim_process_heap() {}
+
 /// 轻量模式 Linux 适配（issue #51）：
 ///
 /// Linux 上 Tauri 的 WebView 由 WebKitGTK 承载，其辅助进程（`WebKitWebProcess` /
-/// `WebKitNetworkProcess` / `WebKitGPUProcess`）是本进程 fork 出来的子进程，窗口
-/// 销毁后它们未必随之退出，导致轻量模式下的后台内存占用远高于 Windows（WebView2
-/// 在最后一个控制器关闭后会自行退出）。
+/// `WebKitNetworkProcess` / `WebKitGPUProcess` / `WebKitStorageProcess`）是本进程
+/// fork 出来的子进程，窗口销毁后它们未必随之退出，导致轻量模式下的后台内存占用
+/// 远高于 Windows（WebView2 在最后一个控制器关闭后会自行退出）。
 ///
-/// 本函数在窗口销毁事件后被调用：稍等片刻让 WebKit 走正常的退出路径，若确认仍无
-/// 任何 WebView 窗口存活，则把滞留的辅助进程回收掉。WebKitGTK 的多进程架构按
+/// 本函数在窗口销毁后被调用：稍等片刻让 WebKit 走正常的退出路径，若确认仍无任何
+/// WebView 窗口存活，则把滞留的辅助进程回收掉。WebKitGTK 的多进程架构按
 /// “子进程随时可能崩溃”设计，重建窗口时会按需重新拉起辅助进程，不影响再次打开。
 #[cfg(target_os = "linux")]
 pub(crate) fn schedule_webkit_process_cleanup<R: Runtime>(app: &tauri::AppHandle<R>) {
     // 非轻量模式下窗口只是隐藏，WebView 与其辅助进程必须继续存活，不能回收。
-    let lightweight = APP_STATE
-        .lock()
-        .ok()
-        .and_then(|state| state.config.lock().ok().map(|c| c.lightweight_mode))
-        .unwrap_or(false);
-    if !lightweight {
+    if !lightweight_mode_enabled() {
         return;
     }
+
+    // 同一轮销毁可能从启动路径与 Destroyed 事件各调用一次：递增代数后，
+    // 只有最后一次调度的线程会真正执行回收。
+    let epoch = WEBKIT_CLEANUP_EPOCH.fetch_add(1, Ordering::SeqCst) + 1;
 
     // destroy 是异步完成的，调用时窗口可能仍挂在管理器上；
     // 「无存活 WebView 窗口」的判断统一放到延时线程里做。
     let app = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(1000));
-        // 窗口已重新打开，或再次销毁前的任何时刻：都不再需要兜底回收。
-        if !app.webview_windows().is_empty() {
+        // 分片等待：期间窗口被重新打开（代数变化）就立即放弃本次回收。
+        const GRACE_STEPS: usize = 10;
+        const GRACE_STEP_MS: u64 = 100;
+        for _ in 0..GRACE_STEPS {
+            std::thread::sleep(Duration::from_millis(GRACE_STEP_MS));
+            if WEBKIT_CLEANUP_EPOCH.load(Ordering::SeqCst) != epoch {
+                return;
+            }
+        }
+
+        let _lifecycle_guard = WEBKIT_LIFECYCLE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if WEBKIT_CLEANUP_EPOCH.load(Ordering::SeqCst) != epoch
+            || !lightweight_mode_enabled()
+            || !app.webview_windows().is_empty()
+        {
             return;
         }
+
         let parent = std::process::id();
         let pids = collect_webkit_child_pids(std::path::Path::new("/proc"), parent);
-        // 扫描 /proc 期间窗口可能刚被重建：再确认一次，宁可放过也不误杀新界面的进程。
-        if pids.is_empty() || !app.webview_windows().is_empty() {
-            return;
-        }
         for pid in pids {
             // 只向「父进程是自己、可执行文件名精确匹配 WebKit 辅助进程」的子进程发信号。
             if unsafe { libc::kill(pid, libc::SIGKILL) } == 0 {
                 crate::log_info!("轻量模式：已回收滞留的 WebKit 辅助进程 pid={pid}");
             }
         }
+        trim_process_heap();
     });
 }
 
@@ -332,8 +389,12 @@ pub(crate) fn schedule_webkit_process_cleanup<R: Runtime>(_app: &tauri::AppHandl
 
 /// WebKitGTK 辅助进程的可执行文件名（安装目录因发行版而异，basename 固定）。
 #[cfg(target_os = "linux")]
-const WEBKIT_HELPER_PROCESSES: &[&str] =
-    &["WebKitWebProcess", "WebKitNetworkProcess", "WebKitGPUProcess"];
+const WEBKIT_HELPER_PROCESSES: &[&str] = &[
+    "WebKitWebProcess",
+    "WebKitNetworkProcess",
+    "WebKitGPUProcess",
+    "WebKitStorageProcess",
+];
 
 /// 从 `proc_root`（通常为 `/proc`）收集属于 `parent_pid` 的 WebKit 辅助进程 pid。
 ///
@@ -403,10 +464,11 @@ mod webkit_cleanup_tests {
         let base = root.path();
         let me = std::process::id();
 
-        // 三个 WebKit 辅助进程，父进程是自己：应全部命中（Name 截断不影响）。
+        // 四个 WebKit 辅助进程，父进程是自己：应全部命中（Name 截断不影响）。
         fake_process(base, 1001, me, "WebKitWebProcess").unwrap();
         fake_process(base, 1002, me, "WebKitNetworkProcess").unwrap();
         fake_process(base, 1003, me, "WebKitGPUProcess").unwrap();
+        fake_process(base, 1004, me, "WebKitStorageProcess").unwrap();
         // 同名但父进程不是自己：忽略。
         fake_process(base, 2001, me + 1, "WebKitWebProcess").unwrap();
         // 自己的孩子但不是 WebKit 辅助进程：忽略。
@@ -416,7 +478,7 @@ mod webkit_cleanup_tests {
 
         let mut pids = collect_webkit_child_pids(base, me);
         pids.sort_unstable();
-        assert_eq!(pids, vec![1001, 1002, 1003]);
+        assert_eq!(pids, vec![1001, 1002, 1003, 1004]);
     }
 
     #[test]
@@ -428,6 +490,11 @@ mod webkit_cleanup_tests {
 
 /// 显示主窗口；若轻量模式下窗口已被销毁，则按 tauri.conf 配置重建。
 pub fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
+    // Linux：显示或重建窗口会重新拉起 WebKit 辅助进程；先取消尚未执行的
+    // 回收任务，并与回收线程互斥，避免新窗口刚启动就被误杀。
+    #[cfg(target_os = "linux")]
+    let _lifecycle_guard = lock_window_lifecycle();
+
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
