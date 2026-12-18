@@ -23,7 +23,7 @@ in `src-tauri/`. No macOS media source.
 - Rust (always inside `src-tauri/`): `cargo check`, `cargo clippy -- -D warnings`,
   `cargo test --lib`, `cargo fmt`. Benchmarks via criterion (`cargo bench`).
 - Tests are Rust-only (`#[cfg(test)]` modules in `web_server.rs`, `updater.rs`,
-  `theme_manager.rs`, `media/mpris.rs`, `font.rs`, `dispatch.rs`, `i18n.rs`, `commands.rs`);
+  `theme_manager.rs`, `media/collector.rs`, `font.rs`, `dispatch.rs`, `i18n.rs`, `commands.rs`);
   there is no JS test runner.
 - CI order is `pnpm install` → `pnpm build` → `cargo check` / `cargo clippy` across 4 targets
   (x86_64/aarch64 × Linux/Windows). Keep the frontend buildable before Rust checks.
@@ -35,7 +35,8 @@ in `src-tauri/`. No macOS media source.
 - Rust entrypoints: `src-tauri/src/main.rs` → `smtc2web_lib::run()` → `bootstrap.rs`;
   `lib.rs` owns shared state (`APP_STATE`, `Song`) and module declarations. `commands.rs` holds
   frontend `invoke` commands, merged through `dispatch.rs`.
-- Media sources are platform-split: `media/smtc.rs` (Windows) and `media/mpris.rs` (Linux).
+- Media collection goes through `mediacollector` in `media/collector.rs` (single cross-platform
+  poll loop); `media/mod.rs` only keeps the album-art cache and song-id helper.
   `web_server.rs` runs warp on `127.0.0.1:3030` with `/api/now` and theme-switch SSE.
 - Frontend entrypoints: `index.html` → `src/boot.ts` (pre-Vue Tauri show handshake) →
   `src/main.ts` → `App.vue` / router / Pinia stores. Window starts hidden (`visible: false`)
