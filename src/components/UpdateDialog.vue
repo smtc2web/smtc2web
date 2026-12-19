@@ -19,6 +19,14 @@
             <p>{{ t('update.downloadError') }}: {{ updateStore.downloadError }}</p>
           </div>
 
+          <!-- Flatpak 等外部管理的版本 -->
+          <div v-else-if="lastResult?.managed_by_flatpak" class="dialog-managed">
+            <p>
+              <font-awesome-icon icon="info-circle" />
+              {{ t('update.flatpakManaged') }}
+            </p>
+          </div>
+
           <!-- 无更新 -->
           <div v-else-if="lastResult && !lastResult.has_update" class="dialog-no-update">
             <p>
@@ -209,6 +217,11 @@ async function handleDownload() {
 
 .dialog-error {
   color: var(--ui-error);
+  font-size: 14px;
+}
+
+.dialog-managed {
+  color: var(--ui-text-secondary);
   font-size: 14px;
 }
 

@@ -100,6 +100,7 @@
     "later": "稍後提醒",
     "checkError": "檢查更新失敗",
     "noUpdate": "已是最新版本",
+    "flatpakManaged": "Flatpak 版本由 Flatpak 統一管理更新，請透過軟體管理員更新。",
     "installPrompt": "更新已下載，是否立即重新啟動安裝？",
     "downloadError": "下載失敗",
     "releaseNotes": "更新內容",

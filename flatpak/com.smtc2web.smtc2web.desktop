@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=smtc2web
+Comment=Show the currently playing media in OBS
+Comment[zh_CN]=把系统正在播放的媒体实时投到 OBS 直播间
+Exec=smtc2web
+Icon=com.smtc2web.smtc2web
+Terminal=false
+Categories=AudioVideo;
+Keywords=OBS;music;now playing;media;
+Keywords[zh_CN]=OBS;音乐;正在播放;媒体;
+StartupNotify=true
+StartupWMClass=com.smtc2web.smtc2web

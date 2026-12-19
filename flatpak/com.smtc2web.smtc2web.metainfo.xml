@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.smtc2web.smtc2web</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>smtc2web</name>
+  <summary>Pipe now-playing media into OBS</summary>
+  <summary xml:lang="zh-CN">把系统正在播放的媒体实时投到 OBS 直播间</summary>
+  <developer id="com.smtc2web">
+    <name>smtc2web Contributors</name>
+  </developer>
+  <description>
+    <p>smtc2web reads the currently playing media on Windows (SMTC) and Linux (MPRIS2) and serves it over a local HTTP endpoint so an OBS Browser source can display it.</p>
+    <p>Themes can be swapped and reloaded live, with a built-in Spotify-style default theme, ZIP or Git theme installation, and a theme store. The app also includes a system tray icon, lightweight mode, and 11 interface languages.</p>
+    <p xml:lang="zh-CN">smtc2web 读取 Windows（SMTC）与 Linux（MPRIS2）上正在播放的媒体，通过本机 HTTP 服务交给 OBS 浏览器源渲染。</p>
+    <p xml:lang="zh-CN">支持主题热切换、内置 Spotify 风格默认主题、ZIP / Git 主题安装与主题商店，并提供系统托盘、轻量模式与 11 种界面语言。</p>
+  </description>
+  <launchable type="desktop-id">com.smtc2web.smtc2web.desktop</launchable>
+  <url type="homepage">https://smtc2web.org</url>
+  <url type="bugtracker">https://github.com/smtc2web/smtc2web/issues</url>
+  <url type="vcs-browser">https://github.com/smtc2web/smtc2web</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <keywords>
+    <keyword>OBS</keyword>
+    <keyword>now playing</keyword>
+    <keyword>media</keyword>
+    <keyword>streaming</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/smtc2web/smtc2web/master/screenshot.png</image>
+      <caption>OBS integration</caption>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="1.0.0+beta.3" date="2026-12-19">
+      <description>
+        <p>Adds Flatpak packaging support.</p>
+      </description>
+    </release>
+  </releases>
+</component>

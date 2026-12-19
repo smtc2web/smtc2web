@@ -125,6 +125,7 @@
     "later": "Remind Me Later",
     "checkError": "Update check failed",
     "noUpdate": "Already up to date",
+    "flatpakManaged": "This Flatpak build is updated through Flatpak. Please use your software manager to update.",
     "installPrompt": "Update downloaded. Restart now to install?",
     "downloadError": "Download failed",
     "releaseNotes": "Release Notes",

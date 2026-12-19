@@ -30,6 +30,8 @@ pub struct UpdateCheckResult {
     pub notes: Option<String>,
     /// 错误信息（如果有）
     pub error: Option<String>,
+    /// 是否由 Flatpak 等外部包管理器负责更新（此时应用内更新不可用）
+    pub managed_by_flatpak: bool,
 }
 
 /// 更新下载进度事件负载
@@ -71,6 +73,20 @@ pub async fn check_update(
     locale: Option<String>,
 ) -> Result<UpdateCheckResult, String> {
     let current = app.package_info().version.to_string();
+
+    // Flatpak 应用目录只读，且由 Flatpak 统一管理更新，不能在应用内安装更新包。
+    if crate::is_flatpak() {
+        log_info!("检测到 Flatpak 环境，跳过应用内更新检查（由 Flatpak 负责更新）");
+        return Ok(UpdateCheckResult {
+            has_update: false,
+            current_version: current.clone(),
+            latest_version: current,
+            notes: None,
+            error: None,
+            managed_by_flatpak: true,
+        });
+    }
+
     let updater = app.updater().map_err(|e| format!("更新器不可用: {}", e))?;
 
     match updater.check().await {
@@ -96,6 +112,7 @@ pub async fn check_update(
                 latest_version: update.version.clone(),
                 notes: blog_notes.or_else(|| update.body.clone()),
                 error: None,
+                managed_by_flatpak: false,
             };
             *app.state::<PendingUpdate>().0.lock().unwrap() = Some(update);
             Ok(result)
@@ -108,6 +125,7 @@ pub async fn check_update(
                 latest_version: current,
                 notes: None,
                 error: None,
+                managed_by_flatpak: false,
             })
         }
         Err(e) => {
@@ -118,6 +136,7 @@ pub async fn check_update(
                 latest_version: String::new(),
                 notes: None,
                 error: Some(format!("检查更新失败: {}", e)),
+                managed_by_flatpak: false,
             })
         }
     }
@@ -126,6 +145,10 @@ pub async fn check_update(
 /// 下载并安装待处理的更新，过程中通过 `update-progress` 事件上报进度。
 #[tauri::command]
 pub async fn start_update(app: AppHandle) -> Result<(), String> {
+    if crate::is_flatpak() {
+        return Err("Flatpak 版本由 Flatpak 管理更新，请通过软件管理器更新".to_string());
+    }
+
     let update = app
         .state::<PendingUpdate>()
         .0

@@ -100,6 +100,7 @@
     "later": "Me le rappeler plus tard",
     "checkError": "Échec de la vérification des mises à jour",
     "noUpdate": "Déjà à jour",
+    "flatpakManaged": "Cette version Flatpak est mise à jour via Flatpak. Veuillez utiliser votre gestionnaire de logiciels.",
     "installPrompt": "Mise à jour téléchargée. Redémarrer maintenant pour installer ?",
     "downloadError": "Échec du téléchargement",
     "releaseNotes": "Notes de version",

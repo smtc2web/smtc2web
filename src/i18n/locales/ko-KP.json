@@ -100,6 +100,7 @@
     "later": "나중에 알림",
     "checkError": "갱신 확인 실패",
     "noUpdate": "이미 최신 판입니다",
+    "flatpakManaged": "이 Flatpak 판본은 Flatpak을 통해 갱신됩니다. 소프트웨어 관리자에서 갱신하십시오.",
     "installPrompt": "갱신이 내리적재되었습니다. 지금 다시 시작하여 설치하시겠습니까?",
     "downloadError": "내리적재 실패",
     "releaseNotes": "갱신 내용",

@@ -125,6 +125,7 @@
     "later": "稍后提醒",
     "checkError": "检查更新失败",
     "noUpdate": "已是最新版本",
+    "flatpakManaged": "Flatpak 版本由 Flatpak 统一管理更新，请通过软件管理器更新。",
     "installPrompt": "更新已下载，是否立即重启安装？",
     "downloadError": "下载失败",
     "releaseNotes": "更新内容",

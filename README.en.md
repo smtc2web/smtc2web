@@ -75,6 +75,13 @@ the UI speaks 11 languages.
    | Windows | `smtc2web_<version>_x64-setup.exe`, `smtc2web_<version>_arm64-setup.exe` |
    | Linux (Debian/Ubuntu) | `smtc2web_<version>_amd64.deb`, `smtc2web_<version>_arm64.deb` |
    | Linux (Fedora/RHEL) | `smtc2web-<version>-1.x86_64.rpm`, `smtc2web-<version>-1.aarch64.rpm` |
+   | Linux (Flatpak) | `smtc2web_<version>_x86_64.flatpak`, `smtc2web_<version>_aarch64.flatpak` |
+
+   Install the single-file Flatpak bundle with:
+
+   ```bash
+   flatpak install --user ./smtc2web_<version>_x86_64.flatpak
+   ```
 
 2. Launch smtc2web. A tray icon appears and currently playing media is picked up automatically.
 3. In OBS, add a **Browser** source and set the URL to:
@@ -101,6 +108,7 @@ The config file lives at `<config_dir>/smtc2web/config.toml`, is watched after s
 | --- | --- |
 | Windows | `%APPDATA%\smtc2web\config.toml` |
 | Linux | `~/.config/smtc2web/config.toml` |
+| Linux (Flatpak) | `~/.var/app/com.smtc2web.smtc2web/config/smtc2web/config.toml` |
 
 Key fields:
 
@@ -116,7 +124,7 @@ Key fields:
 | `lightweight_mode` | `false` | Destroy the WebView when the window closes, keeping only the background process |
 | `font_family` | system font stack | Font used by the theme overlay |
 
-Logs are written per day to `<data_dir>/smtc2web/logs/YYYY-MM-DD.log` and kept for 30 days (on Linux, `~/.local/share/smtc2web/logs/`).
+Logs are written per day to `<data_dir>/smtc2web/logs/YYYY-MM-DD.log` and kept for 30 days (on Linux, `~/.local/share/smtc2web/logs/`; on Flatpak, `~/.var/app/com.smtc2web.smtc2web/data/smtc2web/logs/`).
 
 ## Development and build
 
@@ -137,7 +145,12 @@ pnpm tauri dev
 
 # 5. Build installers
 pnpm tauri build
+
+# 6. Build a single-file Flatpak bundle (optional; needs flatpak-builder and GNOME SDK 51)
+pnpm flatpak:build
 ```
+
+See [flatpak/README.md](./flatpak/README.md) for Flatpak packaging details.
 
 Common checks:
 
@@ -221,13 +234,14 @@ gdbus call --session \
 
 - **Snap Firefox**: Some Snap versions have very strict AppArmor policies — even connecting the `dbus` interface may not grant MPRIS2 access. In this case, install Firefox directly via your system package manager (`apt install firefox` or `dnf install firefox`).
 - **Flatpak**: Some Flatpak apps do not expose the `org.mpris.MediaPlayer2.*` D-Bus interface; this requires explicit support from the app developer.
+- **Flatpak build of smtc2web**: Updates are managed by Flatpak and in-app updating is disabled. The sandbox does not include Git, so Git theme installation is unavailable; use the theme store or ZIP import instead.
 
 ## Platform support
 
 | Platform | Media source | Status |
 | --- | --- | --- |
 | Windows 10 / 11 (x64, arm64) | SMTC | Supported |
-| Linux (x86_64, aarch64) | MPRIS2 | Supported |
+| Linux (x86_64, aarch64; deb / rpm / AppImage / Flatpak) | MPRIS2 | Supported |
 | macOS | — | No media source implemented; no builds published |
 
 ## Security

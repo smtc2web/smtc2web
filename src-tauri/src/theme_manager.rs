@@ -147,6 +147,17 @@ fn unique_staging_name() -> String {
     format!(".staging-{}-{}", std::process::id(), nanos)
 }
 
+/// 将执行 git 失败转换为用户可理解的错误信息。
+fn git_spawn_error(action: &str, error: io::Error) -> io::Error {
+    if crate::is_flatpak() {
+        io::Error::other(format!(
+            "{action}失败：Flatpak 沙盒未内置 Git，请改用主题商店或 ZIP 导入主题（{error}）"
+        ))
+    } else {
+        io::Error::other(format!("{action}失败，请确保已安装 Git: {error}"))
+    }
+}
+
 /// 创建隐藏控制台窗口的 git 命令
 fn git_command() -> Command {
     #[cfg(target_os = "windows")]
@@ -744,9 +755,9 @@ screenshot = "screenshot.png"
             theme_dir
         );
 
-        let output = cmd.output().map_err(|e| {
-            io::Error::other(format!("执行 git clone 失败，请确保已安装 Git: {}", e))
-        })?;
+        let output = cmd
+            .output()
+            .map_err(|e| git_spawn_error("执行 git clone ", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -807,7 +818,7 @@ screenshot = "screenshot.png"
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_ALLOW_PROTOCOL", "https")
             .output()
-            .map_err(|e| io::Error::other(format!("执行 git pull 失败: {}", e)))?;
+            .map_err(|e| git_spawn_error("执行 git pull ", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -845,7 +856,7 @@ screenshot = "screenshot.png"
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_ALLOW_PROTOCOL", "https")
             .output()
-            .map_err(|e| io::Error::other(format!("执行 git fetch 失败: {}", e)))?;
+            .map_err(|e| git_spawn_error("执行 git fetch ", e))?;
 
         if !fetch_output.status.success() {
             let stderr = String::from_utf8_lossy(&fetch_output.stderr);

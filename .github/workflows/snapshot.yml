@@ -89,6 +89,24 @@ jobs:
           prerelease: false
           args: --target ${{ matrix.target }}
 
+      - name: build Flatpak bundle (ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --noninteractive flathub org.gnome.Platform//51 org.gnome.Sdk//51
+          pnpm flatpak:build -- --target ${{ matrix.target }}
+
+      - name: upload Flatpak bundle (ubuntu only)
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 与 tauri-action 的 tagName: v__VERSION__ 保持一致
+          VERSION="$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json', 'utf8')).version")"
+          gh release upload "v${VERSION}" flatpak/output/*.flatpak --clobber
+
   finalize:
     needs: [publish-tauri]
     runs-on: ubuntu-latest

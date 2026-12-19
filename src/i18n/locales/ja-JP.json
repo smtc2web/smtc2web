@@ -100,6 +100,7 @@
     "later": "後で通知",
     "checkError": "更新の確認に失敗しました",
     "noUpdate": "すでに最新です",
+    "flatpakManaged": "この Flatpak 版は Flatpak で更新されます。ソフトウェアマネージャーから更新してください。",
     "installPrompt": "更新がダウンロードされました。今すぐ再起動してインストールしますか？",
     "downloadError": "ダウンロードに失敗しました",
     "releaseNotes": "更新内容",

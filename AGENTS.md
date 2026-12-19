@@ -6,7 +6,7 @@ in `src-tauri/`. No macOS media source.
 
 ## Setup (do this before anything else)
 
-- Node `24.22.2` and pnpm `12.16.1` are pinned in `.mise.toml` — run `mise install`. Rust is
+- Node `26.15.1` (26 LTS) and pnpm `12.16.1` are pinned in `.mise.toml` — run `mise install`. Rust is
   rustup **stable**, not managed by mise.
 - `git submodule update --init --recursive` is required. `src-tauri/frontend` is the embedded
   default (Spotify) theme; `.agents/skills/note-skill` is another submodule. Fresh clones that
@@ -20,6 +20,8 @@ in `src-tauri/`. No macOS media source.
 
 - Frontend only: `pnpm dev` (Vite on 5173, `strictPort`), `pnpm build`, `pnpm typecheck`.
 - Full app: `pnpm tauri dev` (alias `pnpm tauri:dev`), `pnpm tauri build` (`pnpm tauri:build`).
+- Flatpak: `pnpm flatpak:build` packages the already-built Linux binary via `flatpak-builder`
+  into `flatpak/output/*.flatpak` (needs `org.gnome.Platform`/`org.gnome.Sdk` 51).
 - Rust (always inside `src-tauri/`): `cargo check`, `cargo clippy -- -D warnings`,
   `cargo test --lib`, `cargo fmt`. Benchmarks via criterion (`cargo bench`).
 - Tests are Rust-only (`#[cfg(test)]` modules in `web_server.rs`, `updater.rs`,
@@ -52,6 +54,15 @@ in `src-tauri/`. No macOS media source.
   (`#[folder = "frontend"]` in `theme.rs`); user-installed themes under
   `<config_dir>/smtc2web/theme/` take precedence. Theme changes need a rebuild to affect the
   embedded copy.
+- Flatpak files live in `flatpak/` (manifest, `.desktop`, AppStream metainfo) and are driven by
+  `scripts/build-flatpak.mjs`. The manifest runtime version (`51`) is duplicated in the release,
+  beta, and snapshot workflows. Flatpak bundles reuse the Tauri-built binary instead of compiling
+  inside `flatpak-builder`.
+- `app.enableGTKAppId` is enabled in `tauri.conf.json` so the GTK app id equals the identifier
+  `com.smtc2web.smtc2web`; `linux_desktop.rs` self-installs a desktop entry with the same name.
+  Keep `APP_IDENTIFIER` in `lib.rs`, the Tauri identifier, and the Flatpak app id in sync.
+- Inside Flatpak (`FLATPAK_ID`), the in-app updater is disabled (Flatpak manages updates) and Git
+  theme installation reports a sandbox-specific error because the runtime has no `git`.
 - Release codename has one source of truth: `src-tauri/release-codename.json`, edited with
   `pnpm codename "<name>"`. `build.rs` injects it as `SMTC2WEB_RELEASE_CODENAME`; frontend reads
   it at runtime via the `get_release_codename` command. Never write codenames into locale files

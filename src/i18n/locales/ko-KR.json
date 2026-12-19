@@ -100,6 +100,7 @@
     "later": "나중에 알림",
     "checkError": "업데이트 확인 실패",
     "noUpdate": "이미 최신 버전",
+    "flatpakManaged": "이 Flatpak 버전은 Flatpak을 통해 업데이트됩니다. 소프트웨어 관리자에서 업데이트하세요.",
     "installPrompt": "업데이트가 다운로드되었습니다. 지금 다시 시작하여 설치하시겠습니까?",
     "downloadError": "다운로드 실패",
     "releaseNotes": "업데이트 내용",

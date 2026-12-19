@@ -1,0 +1,64 @@
+# 本地源文件（二进制、图标、许可清单、桌面元数据）由 scripts/build-flatpak.mjs
+# 暂存到临时构建目录后提供给 flatpak-builder，见 flatpak/README.md。
+app-id: com.smtc2web.smtc2web
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: smtc2web
+default-branch: stable
+
+finish-args:
+  # 显示窗口：Wayland 优先，X11 作为回退。
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  # WebKitGTK 硬件加速渲染。
+  - --device=dri
+  # 本地 HTTP 服务（127.0.0.1:3030）需要网络命名空间与宿主共享，
+  # 同时用于下载主题商店内容和检查主题 Git 更新。
+  - --share=network
+  # 通过 D-Bus 读取宿主上的 MPRIS2 播放器。
+  - --talk-name=org.mpris.MediaPlayer2.*
+  # 注册 StatusNotifierItem 系统托盘图标。
+  - --talk-name=org.kde.StatusNotifierWatcher
+
+modules:
+  - name: smtc2web
+    buildsystem: simple
+    build-options:
+      # 二进制已经由 Tauri 构建完成，这里只负责打包。
+      no-debuginfo: true
+    build-commands:
+      - install -Dm755 smtc2web /app/bin/smtc2web
+      - install -Dm644 LICENSE /app/lib/smtc2web/LICENSE
+      - mkdir -p /app/lib/smtc2web
+      - cp -r third-party-licenses /app/lib/smtc2web/third-party-licenses
+      - install -Dm644 com.smtc2web.smtc2web.desktop /app/share/applications/com.smtc2web.smtc2web.desktop
+      - install -Dm644 com.smtc2web.smtc2web.metainfo.xml /app/share/metainfo/com.smtc2web.smtc2web.metainfo.xml
+      - install -Dm644 icon-32.png /app/share/icons/hicolor/32x32/apps/com.smtc2web.smtc2web.png
+      - install -Dm644 icon-64.png /app/share/icons/hicolor/64x64/apps/com.smtc2web.smtc2web.png
+      - install -Dm644 icon-128.png /app/share/icons/hicolor/128x128/apps/com.smtc2web.smtc2web.png
+      - install -Dm644 icon-256.png /app/share/icons/hicolor/256x256/apps/com.smtc2web.smtc2web.png
+      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.smtc2web.smtc2web.png
+    sources:
+      - type: file
+        path: LICENSE
+      - type: dir
+        path: third-party-licenses
+        dest: third-party-licenses
+      - type: file
+        path: smtc2web
+      - type: file
+        path: com.smtc2web.smtc2web.desktop
+      - type: file
+        path: com.smtc2web.smtc2web.metainfo.xml
+      - type: file
+        path: icon-32.png
+      - type: file
+        path: icon-64.png
+      - type: file
+        path: icon-128.png
+      - type: file
+        path: icon-256.png
+      - type: file
+        path: icon-512.png

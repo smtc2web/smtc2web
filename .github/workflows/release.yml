@@ -107,6 +107,21 @@ jobs:
           releaseBody: "See Changelog from Blog: https://smtc2web.org/posts/v__VERSION__"
           args: --target ${{ matrix.target }}
 
+      - name: build Flatpak bundle (ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --noninteractive flathub org.gnome.Platform//51 org.gnome.Sdk//51
+          pnpm flatpak:build -- --target ${{ matrix.target }}
+
+      - name: upload Flatpak bundle (ubuntu only)
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" flatpak/output/*.flatpak --clobber
+
   finalize:
     needs: [publish-tauri]
     # 正常发布要求构建成功；手动触发时 publish-tauri 被跳过，直接重建清单。

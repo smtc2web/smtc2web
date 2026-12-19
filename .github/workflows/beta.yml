@@ -130,3 +130,18 @@ jobs:
           # 预发布不写入更新器清单，避免被当成最新正式版本推送。
           uploadUpdaterJson: false
           args: --target ${{ matrix.target }}
+
+      - name: build Flatpak bundle (ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --noninteractive flathub org.gnome.Platform//51 org.gnome.Sdk//51
+          pnpm flatpak:build -- --target ${{ matrix.target }}
+
+      - name: upload Flatpak bundle (ubuntu only)
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" flatpak/output/*.flatpak --clobber

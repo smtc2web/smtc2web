@@ -36,6 +36,20 @@ pub(crate) mod window;
 
 pub use bootstrap::run;
 
+/// 应用标识符，必须与 `tauri.conf.json` 的 `identifier` 保持一致。
+///
+/// Linux 上还作为 GTK Application ID 与桌面入口文件名（见 `linux_desktop`）。
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) const APP_IDENTIFIER: &str = "com.smtc2web.smtc2web";
+
+/// 当前进程是否运行在 Flatpak 沙盒中。
+///
+/// `FLATPAK_ID` 由 Flatpak 运行时注入，`/.flatpak-info` 是沙盒内的元数据文件，
+/// 两者任一存在都视为 Flatpak 环境。
+pub(crate) fn is_flatpak() -> bool {
+    std::env::var_os("FLATPAK_ID").is_some() || std::path::Path::new("/.flatpak-info").exists()
+}
+
 #[derive(Default, Clone, Serialize, PartialEq)]
 pub struct Song {
     pub title: String,
@@ -107,4 +121,16 @@ pub(crate) fn current_process_filter() -> String {
         .ok()
         .and_then(|state| state.config.lock().ok().map(|c| c.process_filter.clone()))
         .unwrap_or_else(|| "*".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_identifier_matches_tauri_config() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"].as_str(), Some(APP_IDENTIFIER));
+    }
 }

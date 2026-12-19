@@ -74,6 +74,13 @@ Windows 读取 SMTC，Linux 读取 MPRIS2，再通过本机 HTTP 服务交给 OB
    | Windows | `smtc2web_<版本>_x64-setup.exe`、`smtc2web_<版本>_arm64-setup.exe` |
    | Linux (Debian/Ubuntu) | `smtc2web_<版本>_amd64.deb`、`smtc2web_<版本>_arm64.deb` |
    | Linux (Fedora/RHEL) | `smtc2web-<版本>-1.x86_64.rpm`、`smtc2web-<版本>-1.aarch64.rpm` |
+   | Linux (Flatpak) | `smtc2web_<版本>_x86_64.flatpak`、`smtc2web_<版本>_aarch64.flatpak` |
+
+   Flatpak 单文件包可通过以下命令安装：
+
+   ```bash
+   flatpak install --user ./smtc2web_<版本>_x86_64.flatpak
+   ```
 
 2. 启动 smtc2web。正常情况下托盘会出现图标，正在播放的媒体会被自动读取。
 3. OBS 中新建 **浏览器** 来源，URL 填：
@@ -100,6 +107,7 @@ Windows 读取 SMTC，Linux 读取 MPRIS2，再通过本机 HTTP 服务交给 OB
 | --- | --- |
 | Windows | `%APPDATA%\smtc2web\config.toml` |
 | Linux | `~/.config/smtc2web/config.toml` |
+| Linux (Flatpak) | `~/.var/app/com.smtc2web.smtc2web/config/smtc2web/config.toml` |
 
 主要字段：
 
@@ -115,7 +123,7 @@ Windows 读取 SMTC，Linux 读取 MPRIS2，再通过本机 HTTP 服务交给 OB
 | `lightweight_mode` | `false` | 关闭窗口时销毁 WebView，只保留后台进程 |
 | `font_family` | 系统字体栈 | 主题浮层使用的字体 |
 
-日志按天写入 `<data_dir>/smtc2web/logs/YYYY-MM-DD.log`，保留 30 天（Linux 为 `~/.local/share/smtc2web/logs/`）。
+日志按天写入 `<data_dir>/smtc2web/logs/YYYY-MM-DD.log`，保留 30 天（Linux 为 `~/.local/share/smtc2web/logs/`，Flatpak 为 `~/.var/app/com.smtc2web.smtc2web/data/smtc2web/logs/`）。
 
 ## 开发与构建
 
@@ -136,7 +144,12 @@ pnpm tauri dev
 
 # 5. 构建安装包
 pnpm tauri build
+
+# 6. 构建 Flatpak 单文件包（可选，需 flatpak-builder 与 GNOME SDK 51）
+pnpm flatpak:build
 ```
+
+Flatpak 打包的详细说明见 [flatpak/README.md](./flatpak/README.md)。
 
 常用校验命令：
 
@@ -220,13 +233,14 @@ gdbus call --session \
 
 - **Snap Firefox**：部分版本 Snaps 的 AppArmor 策略非常严格，即使连接 `dbus` 接口也可能无法访问 MPRIS2。此情况建议使用系统包管理器直接安装 Firefox（`apt install firefox` 或 `dnf install firefox`）。
 - **Flatpak**：部分 Flatpak 应用没有暴露 `org.mpris.MediaPlayer2.*` D-Bus 接口，需要应用开发者主动支持。
+- **Flatpak 版 smtc2web**：由 Flatpak 统一管理更新，应用内更新会自动停用；Flatpak 沙盒未内置 Git，Git 主题安装不可用，请使用主题商店或 ZIP 导入主题。
 
 ## 平台支持
 
 | 平台 | 音源 | 状态 |
 | --- | --- | --- |
 | Windows 10 / 11（x64、arm64） | SMTC | 支持 |
-| Linux（x86_64、aarch64） | MPRIS2 | 支持 |
+| Linux（x86_64、aarch64；deb / rpm / AppImage / Flatpak） | MPRIS2 | 支持 |
 | macOS | — | 未实现媒体源，暂不提供构建 |
 
 ## 安全说明

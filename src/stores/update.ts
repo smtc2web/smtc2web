@@ -9,6 +9,8 @@ export interface UpdateCheckResult {
   latest_version: string;
   notes: string | null;
   error: string | null;
+  /** Flatpak 等由外部包管理器维护的版本不提供应用内更新 */
+  managed_by_flatpak: boolean;
 }
 
 export interface UpdateProgress {
@@ -53,6 +55,7 @@ export const useUpdateStore = defineStore("update", () => {
         latest_version: "",
         notes: null,
         error: String(e),
+        managed_by_flatpak: false,
       };
       if (forceDialog) {
         showDialog.value = true;

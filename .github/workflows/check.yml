@@ -213,3 +213,25 @@ jobs:
             echo "::error::third-party-licenses/ 与当前依赖不一致，请本地运行 pnpm licenses:generate 并提交更新后的清单"
             exit 1
           }
+
+  flatpak:
+    name: flatpak metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+
+      - name: install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y appstream desktop-file-utils flatpak-builder
+
+      - name: validate Flatpak manifest
+        run: flatpak-builder --show-manifest flatpak/com.smtc2web.smtc2web.yml > /dev/null
+
+      - name: validate AppStream metadata
+        run: appstreamcli validate --no-net flatpak/com.smtc2web.smtc2web.metainfo.xml
+
+      - name: validate desktop entry
+        run: desktop-file-validate flatpak/com.smtc2web.smtc2web.desktop

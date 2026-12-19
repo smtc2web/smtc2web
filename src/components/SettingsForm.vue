@@ -282,6 +282,9 @@ function onFontSelect(value: unknown) {
 
 const updateStatusText = computed(() => {
     if (!updateStatus.value) return "";
+    if (updateStatus.value.managed_by_flatpak) {
+        return t("update.flatpakManaged");
+    }
     if (updateStatus.value.error) {
         return `⚠ ${updateStatus.value.error}`;
     }
