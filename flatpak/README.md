@@ -59,4 +59,5 @@ Flatpak 版本由 Flatpak 管理更新，应用内更新在 Flatpak 环境中会
 | `--device=dri` | WebKitGTK 硬件加速 |
 | `--share=network` | 与宿主共享网络命名空间，使 OBS 可访问 `127.0.0.1:3030`；同时用于主题下载 |
 | `--talk-name=org.mpris.MediaPlayer2.*` | 读取宿主上的 MPRIS2 播放器 |
+| `--filesystem=home:ro` | 只读访问宿主主目录，读取播放器提供的本地专辑封面缓存 |
 | `--talk-name=org.kde.StatusNotifierWatcher` | 注册系统托盘 StatusNotifierItem |

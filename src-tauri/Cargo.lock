@@ -1280,6 +1280,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
+ "futures-sink",
 ]
 
 [[package]]
@@ -2505,9 +2506,9 @@ dependencies = [
 
 [[package]]
 name = "mediacollector"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "006b15704516c24a15a56254a1b242e8b525278117eb924cdbab337c5e91ca2c"
+checksum = "4740dbe07b5c34b517cd36ef64425826321db194fc5a54fa411ded5777aee008"
 dependencies = [
  "mpris",
  "percent-encoding",
@@ -3535,6 +3536,7 @@ checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "http",

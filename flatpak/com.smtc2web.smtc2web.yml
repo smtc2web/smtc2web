@@ -19,6 +19,8 @@ finish-args:
   - --share=network
   # 通过 D-Bus 读取宿主上的 MPRIS2 播放器。
   - --talk-name=org.mpris.MediaPlayer2.*
+  # 只读访问宿主主目录，用于读取 MPRIS 播放器提供的本地专辑封面。
+  - --filesystem=home:ro
   # 注册 StatusNotifierItem 系统托盘图标。
   - --talk-name=org.kde.StatusNotifierWatcher
 

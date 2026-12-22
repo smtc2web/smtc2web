@@ -11,9 +11,14 @@ use super::{generate_song_id, get_cached_album_art, set_cached_album_art};
 use crate::{CURRENT_APP_DISPLAY_NAME, CURRENT_APP_ID, Shared, Song, format_duration};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use mediacollector::{Artwork, Manager, ManagerOptions, Selection, SessionInfo};
-use std::sync::Mutex;
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use url::Url;
 
 /// 播放中重新插值进度的间隔。
 const TICK_PLAYING: Duration = Duration::from_millis(200);
@@ -23,6 +28,16 @@ const TICK_IDLE: Duration = Duration::from_millis(500);
 const RETRY_INTERVAL: Duration = Duration::from_secs(2);
 /// 后端初始化失败后的最大重试间隔。
 const MAX_RETRY_INTERVAL: Duration = Duration::from_secs(30);
+/// 单张封面允许的最大字节数，与 `mediacollector` 的默认上限一致。
+const MAX_ARTWORK_BYTES: u64 = 10 * 1024 * 1024;
+/// 下载远程封面的超时时间。
+const ARTWORK_FETCH_TIMEOUT: Duration = Duration::from_secs(5);
+/// 远程封面下载失败后的重试间隔，避免每次轮询都重复请求。
+const REMOTE_ARTWORK_RETRY_INTERVAL: Duration = Duration::from_secs(30);
+
+/// 最近下载失败的远程封面地址及失败时间。
+static FAILED_REMOTE_ARTWORK: LazyLock<Mutex<HashMap<String, Instant>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 保存配置后请求媒体监听线程重新评估当前会话（进程过滤器热更新）。
 static FILTER_REFRESH_REQUESTED: AtomicBool = AtomicBool::new(false);
@@ -174,8 +189,10 @@ fn build_song(info: &SessionInfo, now: Instant, timestamp: u64) -> Song {
 
 /// 返回封面图的 `data:` URI，按歌曲 ID 复用缓存。
 ///
-/// 只有后端已经读到本地图片字节时才能转换；`ArtworkSource::Url`
-/// （http(s) 或读取失败的本地地址）保持为空，等待后端下一轮重试。
+/// 后端已经读到本地图片字节时直接编码；对于后端未能读取的本地
+/// `file://` 路径、`data:` URI 或 `http(s)` 地址，在这里补做解析。
+/// Flatpak 沙盒中宿主播放器的封面通常是本地路径，或者（沙盒不可读时）
+/// 远程图片地址，这两类都通过这里兜底。
 fn album_art_data_uri(
     title: &str,
     artist: &str,
@@ -189,11 +206,241 @@ fn album_art_data_uri(
     }
 
     let artwork = artwork?;
-    let bytes = artwork.bytes()?;
-    let mime = artwork.mime().unwrap_or("image/jpeg");
-    let data_uri = format!("data:{};base64,{}", mime, STANDARD.encode(bytes));
+    let (bytes, mime) = resolve_artwork(artwork)?;
+    let mime = mime.as_deref().unwrap_or("image/jpeg");
+    let data_uri = format!("data:{};base64,{}", mime, STANDARD.encode(bytes.as_ref()));
     set_cached_album_art(&song_id, data_uri.clone());
     Some(data_uri)
+}
+
+/// 从 [`Artwork`] 中取出图片字节及其 MIME 类型。
+fn resolve_artwork(artwork: &Artwork) -> Option<(Cow<'_, [u8]>, Option<String>)> {
+    if let Some(bytes) = artwork.bytes() {
+        return Some((Cow::Borrowed(bytes), artwork.mime().map(str::to_owned)));
+    }
+
+    let url = artwork.url()?.trim();
+    if url.is_empty() {
+        return None;
+    }
+
+    let resolved = resolve_artwork_url(url)?;
+    let mime = resolved.mime.or_else(|| artwork.mime().map(str::to_owned));
+    Some((Cow::Owned(resolved.bytes), mime))
+}
+
+/// `resolve_artwork_url` 解析出的图片数据。
+struct ResolvedArtwork {
+    bytes: Vec<u8>,
+    mime: Option<String>,
+}
+
+/// 解析 MPRIS `artUrl`：支持本地路径、`file://`、`data:` 与 `http(s)://`。
+fn resolve_artwork_url(raw: &str) -> Option<ResolvedArtwork> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+
+    if let Some(payload) = raw.strip_prefix("data:") {
+        return decode_data_uri(payload);
+    }
+
+    // 少数播放器直接给出绝对路径（Windows 盘符路径也在这里处理）。
+    if Path::new(raw).is_absolute() {
+        return read_local_artwork(Path::new(raw));
+    }
+
+    let parsed = Url::parse(raw).ok()?;
+    match parsed.scheme() {
+        "file" => {
+            let path = parsed.to_file_path().ok()?;
+            read_local_artwork(&path)
+        }
+        "http" | "https" => fetch_remote_artwork(&parsed),
+        _ => None,
+    }
+}
+
+/// 读取本地封面文件，限制大小并识别 MIME。
+fn read_local_artwork(path: &Path) -> Option<ResolvedArtwork> {
+    let metadata = std::fs::metadata(path).ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_ARTWORK_BYTES {
+        return None;
+    }
+
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.is_empty() || bytes.len() as u64 > MAX_ARTWORK_BYTES {
+        return None;
+    }
+
+    let mime = sniff_image_mime(&bytes).map(str::to_owned).or_else(|| {
+        mime_guess::from_path(path)
+            .first()
+            .map(|mime| mime.essence_str().to_owned())
+    });
+    Some(ResolvedArtwork { bytes, mime })
+}
+
+/// 下载 `http(s)` 封面；失败后按间隔重试，避免轮询线程频繁发请求。
+fn fetch_remote_artwork(url: &Url) -> Option<ResolvedArtwork> {
+    let key = url.as_str();
+    if !should_attempt_remote_artwork(key) {
+        return None;
+    }
+
+    match fetch_remote_artwork_inner(url) {
+        Some(artwork) => Some(artwork),
+        None => {
+            mark_remote_artwork_failed(key);
+            None
+        }
+    }
+}
+
+fn should_attempt_remote_artwork(url: &str) -> bool {
+    let Ok(cache) = FAILED_REMOTE_ARTWORK.lock() else {
+        return true;
+    };
+    cache
+        .get(url)
+        .is_none_or(|attempted| attempted.elapsed() >= REMOTE_ARTWORK_RETRY_INTERVAL)
+}
+
+fn mark_remote_artwork_failed(url: &str) {
+    let Ok(mut cache) = FAILED_REMOTE_ARTWORK.lock() else {
+        return;
+    };
+    let now = Instant::now();
+    cache.insert(url.to_owned(), now);
+    cache.retain(|_, attempted| now.duration_since(*attempted) < REMOTE_ARTWORK_RETRY_INTERVAL);
+    if cache.len() > 64 {
+        cache.clear();
+    }
+}
+
+fn fetch_remote_artwork_inner(url: &Url) -> Option<ResolvedArtwork> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(ARTWORK_FETCH_TIMEOUT)
+        .user_agent(concat!("smtc2web/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .ok()?;
+    let response = client
+        .get(url.clone())
+        .send()
+        .ok()?
+        .error_for_status()
+        .ok()?;
+
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_ARTWORK_BYTES)
+    {
+        return None;
+    }
+
+    let header_mime = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| value.starts_with("image/"));
+
+    let mut bytes = Vec::new();
+    response
+        .take(MAX_ARTWORK_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.is_empty() || bytes.len() as u64 > MAX_ARTWORK_BYTES {
+        return None;
+    }
+
+    let sniffed = sniff_image_mime(&bytes).map(str::to_owned);
+    let mime = sniffed.or(header_mime)?;
+    Some(ResolvedArtwork {
+        bytes,
+        mime: Some(mime),
+    })
+}
+
+/// 解析 `data:` URI 中的图片内容。
+fn decode_data_uri(payload: &str) -> Option<ResolvedArtwork> {
+    let (metadata, data) = payload.split_once(',')?;
+    let mut parts = metadata.split(';');
+    let mime = parts
+        .next()
+        .filter(|mime| !mime.is_empty())
+        .map(|mime| mime.to_ascii_lowercase());
+    let is_base64 = parts.any(|part| part.eq_ignore_ascii_case("base64"));
+
+    let bytes = if is_base64 {
+        STANDARD.decode(data.trim()).ok()?
+    } else {
+        percent_decode(data)?
+    };
+    if bytes.is_empty() || bytes.len() as u64 > MAX_ARTWORK_BYTES {
+        return None;
+    }
+
+    let mime = sniff_image_mime(&bytes).map(str::to_owned).or(mime);
+    Some(ResolvedArtwork { bytes, mime })
+}
+
+fn percent_decode(input: &str) -> Option<Vec<u8>> {
+    let bytes = input.as_bytes();
+    let mut output = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let high = hex_value(*bytes.get(index + 1)?)?;
+            let low = hex_value(*bytes.get(index + 2)?)?;
+            output.push((high << 4) | low);
+            index += 3;
+        } else {
+            output.push(bytes[index]);
+            index += 1;
+        }
+    }
+    Some(output)
+}
+
+fn hex_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// 根据文件头识别常见图片 MIME，避免把 HTML 错误页缓存成封面。
+fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return Some("image/jpeg");
+    }
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Some("image/png");
+    }
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        return Some("image/gif");
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        return Some("image/webp");
+    }
+    if bytes.starts_with(b"BM") {
+        return Some("image/bmp");
+    }
+    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        match &bytes[8..12] {
+            b"avif" | b"avis" => return Some("image/avif"),
+            b"heic" | b"heix" | b"hevc" | b"hevx" | b"mif1" | b"msf1" => {
+                return Some("image/heic");
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// 比较两份展示内容，忽略仅用于标记更新时间的 `last_update`。
@@ -305,23 +552,64 @@ mod tests {
     }
 
     #[test]
-    fn ignores_artwork_that_was_not_fetched() {
+    fn ignores_artwork_with_unsupported_url() {
         let artwork = Artwork {
             mime: None,
-            source: ArtworkSource::Url("https://example.com/cover.jpg".into()),
+            source: ArtworkSource::Url("ftp://example.com/cover.jpg".into()),
         };
 
         assert_eq!(
-            album_art_data_uri("Url", "Artist", "Album", Some(&artwork)),
+            album_art_data_uri("Unsupported", "Artist", "Album", Some(&artwork)),
             None
+        );
+    }
+
+    #[test]
+    fn reads_local_file_url_artwork() {
+        let path = std::env::temp_dir().join(format!(
+            "smtc2web-cover-{}-{}.png",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::write(&path, b"\x89PNG\r\n\x1a\nhi").unwrap();
+        let url = url::Url::from_file_path(&path).unwrap().to_string();
+
+        let artwork = Artwork {
+            mime: None,
+            source: ArtworkSource::Url(url),
+        };
+        let uri = album_art_data_uri("FileUrl", "Artist", "Album", Some(&artwork));
+
+        let _ = std::fs::remove_file(&path);
+        assert!(
+            uri.as_deref()
+                .is_some_and(|uri| uri.starts_with("data:image/png;base64,"))
+        );
+    }
+
+    #[test]
+    fn decodes_data_uri_artwork() {
+        let artwork = Artwork {
+            mime: None,
+            source: ArtworkSource::Url("data:image/png;base64,aGk=".into()),
+        };
+
+        assert_eq!(
+            album_art_data_uri("DataUrl", "Artist", "Album", Some(&artwork)).as_deref(),
+            Some("data:image/png;base64,aGk=")
         );
     }
 
     #[test]
     fn content_comparison_ignores_last_update() {
         let mut left = Song::default();
-        let mut right = Song::default();
-        right.last_update = 99;
+        let mut right = Song {
+            last_update: 99,
+            ..Song::default()
+        };
         assert!(same_content(&left, &right));
 
         right.title = "changed".into();
