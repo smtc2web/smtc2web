@@ -45,7 +45,7 @@ node scripts/build-flatpak.mjs --help
 ## 安装与更新
 
 ```bash
-flatpak install --user ./flatpak/output/smtc2web_1.0.0+beta.4_x86_64.flatpak
+flatpak install --user ./flatpak/output/smtc2web_1.0.0+rc.1_x86_64.flatpak
 flatpak run com.smtc2web.smtc2web
 ```
 
