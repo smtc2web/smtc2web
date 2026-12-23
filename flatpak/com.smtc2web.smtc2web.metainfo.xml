@@ -37,9 +37,9 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.0.0+rc.1" date="2026-12-22">
+    <release version="1.0.0+rc.2" date="2026-12-23">
       <description>
-        <p>Fixes album artwork in the Flatpak build and updates media session collection.</p>
+        <p>Adds an SSE endpoint for live now-playing updates and upgrades core dependencies.</p>
       </description>
     </release>
   </releases>
