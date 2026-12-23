@@ -68,7 +68,7 @@ fn cleanup_autostart_registry() {
             let result = RegCreateKeyExW(
                 HKEY_CURRENT_USER,
                 subkey,
-                0u32,
+                Some(0u32),
                 PCWSTR::null(),
                 REG_OPTION_NON_VOLATILE,
                 KEY_WRITE,
