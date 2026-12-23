@@ -3984,7 +3984,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "toml 0.8.23",
- "tray-icon",
+ "tray-icon 0.28.0",
  "ttf-parser",
  "url",
  "warp",
@@ -4310,7 +4310,7 @@ dependencies = [
  "tauri-utils",
  "thiserror 2.0.21",
  "tokio",
- "tray-icon",
+ "tray-icon 0.27.0",
  "url",
  "webkit2gtk",
  "webview2-com",
@@ -4877,7 +4877,6 @@ checksum = "19886363e700addca09f3787a1394eda88a80c89b9305f96effb9ea5ce09146d"
 dependencies = [
  "crossbeam-channel",
  "dirs",
- "ksni",
  "libappindicator",
  "muda",
  "objc2",
@@ -4887,6 +4886,25 @@ dependencies = [
  "objc2-foundation",
  "png",
  "serde",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tray-icon"
+version = "0.28.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c4ea5f492c12baa44222dfec8412992f5f5ddec759282c5d270e52ab0211ebd"
+dependencies = [
+ "crossbeam-channel",
+ "ksni",
+ "muda",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "png",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
 ]

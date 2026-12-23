@@ -74,7 +74,7 @@ libc = "0.2"
 # 点击事件，启用后左键单击托盘图标才能触发 TrayIconEvent::Click。
 # 版本必须与 tauri 依赖的 tray-icon 主版本保持一致，否则会分成两份、
 # 特性无法合并（ksni 不生效），Linux 托盘点击会静默失效。
-tray-icon = { version = "0.27", features = ["ksni"], default-features = false }
+tray-icon = { version = "0.28", features = ["ksni"], default-features = false }
 
 [dev-dependencies]
 criterion = "0.8"
