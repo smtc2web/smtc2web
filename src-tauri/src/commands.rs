@@ -260,6 +260,7 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
         old_theme,
         new_theme,
         filter_changed,
+        font_changed,
         should_reload,
         old_tx,
         old_handle,
@@ -273,10 +274,11 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
         let old_address = app_state.server_address;
         let old_port = app_state.server_port;
 
-        let (old_theme, new_theme, filter_changed) = {
+        let (old_theme, new_theme, filter_changed, font_changed) = {
             let mut config = app_state.config.lock().map_err(|e| e.to_string())?;
             let old_theme = config.current_theme.clone();
             let old_filter = config.process_filter.clone();
+            let old_font = config.font_family.clone();
 
             config.server_port = config_dto.server_port;
             config.address = address.to_string();
@@ -294,6 +296,7 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
                 old_theme,
                 config.current_theme.clone(),
                 old_filter != config.process_filter,
+                old_font != config.font_family,
             )
         };
 
@@ -313,6 +316,7 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
             old_theme,
             new_theme,
             filter_changed,
+            font_changed,
             should_reload,
             old_tx,
             old_handle,
@@ -324,6 +328,11 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
 
     // 主题路径随时保持与配置一致（若通过保存修改了主题也一并生效）。
     web_server::activate_theme(&new_theme);
+
+    // 字体变化会影响 /api/now 响应中的 font_family，立即推送给 SSE 订阅者。
+    if font_changed {
+        web_server::notify_now_changed();
+    }
 
     // 主题发生变化时通知已连接页面刷新。
     if old_theme != new_theme {

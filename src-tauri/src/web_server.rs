@@ -1,17 +1,17 @@
 //! 面向浏览器/OBS 的 Web 服务器。
 //!
-//! 负责 `/api/now` 媒体状态接口（带序列化缓存）、`/__reload` 热重载 SSE
-//! 通道，以及主题静态文件托管。服务器的生命周期由 [`crate::AppState`]
-//! 持有，保存配置时可整体重载。
+//! 负责 `/api/now` 媒体状态接口（带序列化缓存）、`/api/now/stream` 媒体状态
+//! SSE 推送、`/__reload` 热重载 SSE 通道，以及主题静态文件托管。服务器的
+//! 生命周期由 [`crate::AppState`] 持有，保存配置时可整体重载。
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::sync::{broadcast, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_stream::StreamExt;
-use tokio_stream::wrappers::BroadcastStream;
-use warp::Filter;
+use tokio_stream::wrappers::{BroadcastStream, ReceiverStream};
+use warp::{Filter, Reply};
 
 use crate::{APP_STATE, Shared, Song, log_info, log_warn, theme, theme_manager};
 
@@ -34,8 +34,16 @@ pub static LIVE_TX: std::sync::LazyLock<broadcast::Sender<LiveMsg>> =
 // every request. The fingerprint deliberately excludes `last_update` and only
 // uses the album-art *length* (O(1)), so a position tick within a second reuses
 // the cached response instead of re-rendering the whole cover each poll.
-type NowCache = std::sync::LazyLock<std::sync::Mutex<Option<(String, Vec<u8>)>>>;
+type NowPayload = Arc<Vec<u8>>;
+type NowCache = std::sync::LazyLock<std::sync::Mutex<Option<(String, NowPayload)>>>;
 static NOW_CACHE: NowCache = std::sync::LazyLock::new(|| Mutex::new(None));
+
+/// `/api/now/stream` 媒体状态 SSE 广播通道。
+///
+/// 发布的是已序列化并缓存的 `Song` JSON，SSE 客户端之间共享同一份 `Arc`
+/// 负载，避免每个连接重复 clone 大封面或重新序列化。
+static NOW_TX: std::sync::LazyLock<broadcast::Sender<NowPayload>> =
+    std::sync::LazyLock::new(|| broadcast::channel::<NowPayload>(16).0);
 
 fn with_state(
     s: Shared,
@@ -76,11 +84,10 @@ fn now_fingerprint(song: &Song, font_family: &str) -> String {
     fp
 }
 
-// Serve /api/now from a cached serialized payload. On a cache hit we only memcpy
-// the already-serialized bytes and wrap them into a response; the full Song
-// clone + JSON (re)serialization happens at most once per content change, not
-// once per browser poll (the default theme polls every 100–200 ms).
-fn handle_now(s: &Shared) -> warp::reply::Response {
+// Build the serialized `Song` payload from cache. The full Song clone + JSON
+// (re)serialization happens at most once per content change, not once per
+// browser poll or SSE broadcast.
+fn build_now_payload(s: &Shared) -> NowPayload {
     let mut cache = NOW_CACHE.lock().unwrap();
     let song_guard = s.read().unwrap();
 
@@ -91,28 +98,116 @@ fn handle_now(s: &Shared) -> warp::reply::Response {
         .unwrap_or_default();
 
     let fp = now_fingerprint(&song_guard, &font_family);
-    let hit = match &*cache {
-        Some((cached_fp, bytes)) if cached_fp == &fp => Some(bytes.clone()),
-        _ => None,
-    };
+    if let Some((cached_fp, bytes)) = &*cache
+        && cached_fp == &fp
+    {
+        return bytes.clone();
+    }
 
-    let body: Vec<u8> = match hit {
-        Some(bytes) => bytes,
-        None => {
-            let mut song = song_guard.clone();
-            song.font_family = font_family;
-            let bytes = serde_json::to_vec(&song).unwrap_or_default();
-            *cache = Some((fp, bytes.clone()));
-            bytes
-        }
-    };
+    let mut song = song_guard.clone();
+    song.font_family = font_family;
+    let bytes: NowPayload = Arc::new(serde_json::to_vec(&song).unwrap_or_default());
+    *cache = Some((fp, bytes.clone()));
+    bytes
+}
 
-    let mut resp = warp::reply::Response::new(body.into());
+// Serve /api/now from a cached serialized payload. On a cache hit we only memcpy
+// the already-serialized bytes and wrap them into a response; the full Song
+// clone + JSON (re)serialization happens only when content changes.
+fn handle_now(s: &Shared) -> warp::reply::Response {
+    let body = build_now_payload(s);
+    let mut resp = warp::reply::Response::new((*body).clone().into());
     resp.headers_mut().insert(
         "content-type",
         "application/json".parse().expect("content-type header"),
     );
     resp
+}
+
+/// 媒体状态变化后调用，向 `/api/now/stream` 订阅者广播最新负载。
+///
+/// 没有订阅者时直接返回，避免无意义的指纹计算与序列化。
+pub(crate) fn publish_now(s: &Shared) {
+    if NOW_TX.receiver_count() == 0 {
+        return;
+    }
+    let payload = build_now_payload(s);
+    let _ = NOW_TX.send(payload);
+}
+
+/// 配置变化（如 `font_family`）后刷新并广播当前媒体状态。
+pub(crate) fn notify_now_changed() {
+    if NOW_TX.receiver_count() == 0 {
+        return;
+    }
+    let state = APP_STATE
+        .lock()
+        .ok()
+        .and_then(|app| app.shared_state.clone());
+    if let Some(state) = state {
+        publish_now(&state);
+    }
+}
+
+async fn send_now_event(
+    tx: &mpsc::Sender<Result<warp::sse::Event, warp::Error>>,
+    payload: NowPayload,
+) -> bool {
+    let data = String::from_utf8_lossy(&payload);
+    let event = warp::sse::Event::default().event("now").data(data.as_ref());
+    tx.send(Ok(event)).await.is_ok()
+}
+
+/// `/api/now/stream`：先推送一份当前状态快照，再在内容变化时推送 `now` 事件。
+fn handle_now_stream(s: Shared) -> warp::reply::Response {
+    let mut live_rx = LIVE_TX.subscribe();
+    let mut now_rx = NOW_TX.subscribe();
+    let (tx, rx) = mpsc::channel::<Result<warp::sse::Event, warp::Error>>(8);
+
+    tokio::spawn(async move {
+        // 在订阅之后读取快照，确保订阅瞬间发生的变化不会漏掉（最多重复一次）。
+        let initial = build_now_payload(&s);
+        if !send_now_event(&tx, initial).await {
+            return;
+        }
+
+        loop {
+            tokio::select! {
+                live = live_rx.recv() => match live {
+                    Ok(LiveMsg::Shutdown) | Err(broadcast::error::RecvError::Closed) => break,
+                    // Reload 由 /__reload 通道触发页面刷新，这里保持连接等待服务器重载。
+                    Ok(LiveMsg::Reload) | Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                },
+                payload = now_rx.recv() => match payload {
+                    Ok(payload) => {
+                        if !send_now_event(&tx, payload).await {
+                            break;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        // 慢客户端错过中间事件时，用最新状态重新对齐。
+                        let latest = build_now_payload(&s);
+                        if !send_now_event(&tx, latest).await {
+                            break;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Closed) => break,
+                },
+            }
+        }
+    });
+
+    let mut response = warp::sse::reply(warp::sse::keep_alive().stream(ReceiverStream::new(rx)))
+        .into_response();
+    // warp 默认只写 `text/event-stream`；显式声明 UTF-8，避免部分客户端
+    // （或直接在浏览器打开端点）按本地编码解析中文导致乱码。
+    response.headers_mut().insert(
+        "content-type",
+        "text/event-stream; charset=utf-8"
+            .parse()
+            .expect("content-type header"),
+    );
+    response
 }
 
 /// 根据主题名得到服务器使用的磁盘路径（default 表示使用内嵌主题）。
@@ -138,6 +233,11 @@ pub async fn start_server(
 ) -> Result<(oneshot::Sender<()>, tokio::task::JoinHandle<()>), String> {
     // 将主题路径登记为全局活动主题，后续切换主题时无需重启服务器。
     activate_theme(&current_theme);
+
+    let now_stream = warp::path!("api" / "now" / "stream")
+        .and(warp::get())
+        .and(with_state(state.clone()))
+        .map(handle_now_stream);
 
     let api = warp::path!("api" / "now")
         .and(warp::get())
@@ -166,7 +266,11 @@ pub async fn start_server(
         .and(warp::path::tail())
         .and_then(theme::serve_theme_file);
 
-    let routes = api.or(reload).or(theme_files).or(static_files);
+    let routes = now_stream
+        .or(api)
+        .or(reload)
+        .or(theme_files)
+        .or(static_files);
     let addr = SocketAddr::new(address, port);
 
     if !address.is_loopback() {
@@ -343,6 +447,92 @@ mod tests {
                 .unwrap();
             assert!(body.contains("新歌"), "实际响应: {body}");
 
+            handle.abort();
+        });
+    }
+
+    /// 验证 `/api/now/stream` 的首帧快照、变化推送，以及旧 `/api/now` 保持兼容。
+    #[test]
+    fn streams_now_events_without_breaking_json_api() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let state: Shared = Arc::new(RwLock::new(Song::default()));
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+
+        runtime.block_on(async {
+            let (_tx, handle) = start_server(
+                state.clone(),
+                IpAddr::from([127, 0, 0, 1]),
+                port,
+                String::new(),
+            )
+            .await
+            .expect("服务器应能绑定到空闲端口");
+
+            let base = format!("http://127.0.0.1:{port}");
+            let client = reqwest::Client::new();
+            let mut response = client
+                .get(format!("{base}/api/now/stream"))
+                .send()
+                .await
+                .unwrap();
+            assert!(response.status().is_success());
+            let content_type = response
+                .headers()
+                .get("content-type")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default();
+            assert!(
+                content_type.starts_with("text/event-stream"),
+                "content-type: {content_type}"
+            );
+            assert!(
+                content_type.to_ascii_lowercase().contains("charset=utf-8"),
+                "content-type: {content_type}"
+            );
+
+            async fn read_until(response: &mut reqwest::Response, needle: &str) -> String {
+                let mut acc = String::new();
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while !acc.contains(needle) {
+                        let chunk = response.chunk().await.unwrap().expect("SSE 流提前结束");
+                        acc.push_str(&String::from_utf8_lossy(&chunk));
+                    }
+                })
+                .await
+                .expect("等待 SSE 事件超时");
+                acc
+            }
+
+            // 新连接应立即收到当前状态快照。
+            let first = read_until(&mut response, "\"title\":\"\"").await;
+            assert!(first.contains("event:now"), "首帧: {first}");
+
+            // 状态变化并通过广播发布后应推送新事件。
+            {
+                let mut song = state.write().unwrap();
+                song.title = "新歌".into();
+            }
+            publish_now(&state);
+            let update = read_until(&mut response, "新歌").await;
+            assert!(update.contains("event:now"), "更新事件: {update}");
+
+            // 旧 JSON 端点仍返回相同的当前状态。
+            let body = client
+                .get(format!("{base}/api/now"))
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap();
+            let song: serde_json::Value = serde_json::from_str(&body).unwrap();
+            assert_eq!(song["title"], "新歌");
+
+            drop(response);
             handle.abort();
         });
     }

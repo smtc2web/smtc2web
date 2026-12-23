@@ -140,9 +140,15 @@ impl Config {
                                     Ok(new_config) => {
                                         log_info!("Config file updated, reloading...");
                                         // 更新共享配置
-                                        {
+                                        let font_changed = {
                                             let mut config_guard = config.lock().unwrap();
+                                            let changed =
+                                                config_guard.font_family != new_config.font_family;
                                             *config_guard = new_config;
+                                            changed
+                                        };
+                                        if font_changed {
+                                            crate::web_server::notify_now_changed();
                                         }
                                         // 配置文件被外部修改：同步刷新媒体监听的进程过滤器。
                                         crate::media::refresh_process_filter();

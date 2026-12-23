@@ -101,6 +101,7 @@ pub fn run(state: Shared) -> Result<(), String> {
                 if !same_content(&song, &last_song) {
                     *state.write().unwrap() = song.clone();
                     last_song = song;
+                    crate::web_server::publish_now(&state);
                 }
             }
             None => {
@@ -108,6 +109,7 @@ pub fn run(state: Shared) -> Result<(), String> {
                     had_session = false;
                     last_song = Song::default();
                     *state.write().unwrap() = Song::default();
+                    crate::web_server::publish_now(&state);
                 }
                 if !app_id.is_empty() || !app_name.is_empty() {
                     app_id.clear();
