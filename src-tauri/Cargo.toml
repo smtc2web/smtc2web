@@ -38,7 +38,7 @@ serde_json = "1"
 tauri = {version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
 
 tokio = {version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
-toml = "0.8"
+toml = "1.2"
 # 0.4 使用 hyper 1.x / h2 0.4，修复 RUSTSEC-2026-0258（h2 无界空 DATA 帧）。
 warp = { version = "0.4", features = ["server"] }
 chrono = "0.4"
