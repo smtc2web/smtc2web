@@ -31,7 +31,7 @@ const manifestPath = join(flatpakDir, 'com.smtc2web.smtc2web.yml');
 const APP_ID = 'com.smtc2web.smtc2web';
 
 function fail(message) {
-  console.error(`错误: ${message}`);
+  console.error(`Error: ${message}`);
   process.exit(1);
 }
 
@@ -45,7 +45,7 @@ function parseArgs(argv) {
       continue;
     }
     if (!arg.startsWith('--')) {
-      fail(`无法识别的参数: ${arg}`);
+      fail(`Unrecognized argument: ${arg}`);
     }
     const eq = arg.indexOf('=');
     if (eq !== -1) {
@@ -66,24 +66,24 @@ function parseArgs(argv) {
 
 const opts = parseArgs(process.argv.slice(2));
 if (opts.help) {
-  console.log(`用法: node scripts/build-flatpak.mjs [选项]
+  console.log(`Usage: node scripts/build-flatpak.mjs [options]
 
-选项:
-  --target <triple>       Rust 目标三元组（用于定位 src-tauri/target/<triple>/release/smtc2web）
-  --arch <arch>           Flatpak 架构：x86_64 或 aarch64（默认由 target / 主机推断）
-  --binary <path>         指定已构建的 smtc2web 可执行文件
-  --branch <branch>       Flatpak 分支（默认 stable）
-  --output <file>         输出 .flatpak 文件路径
-  --output-dir <dir>      输出目录（默认 flatpak/output）
-  --version <version>     覆盖版本号（默认读取 src-tauri/tauri.conf.json）
-  --date <YYYY-MM-DD>     覆盖 metainfo 的发布日期（默认使用今天或 SOURCE_DATE_EPOCH）
-  --keep-work             保留临时构建目录，便于排查失败
-  --verbose               输出 flatpak-builder 的详细日志`);
+Options:
+  --target <triple>       Rust target triple (used to locate src-tauri/target/<triple>/release/smtc2web)
+  --arch <arch>           Flatpak architecture: x86_64 or aarch64 (inferred from target/host by default)
+  --binary <path>         Path to the built smtc2web executable
+  --branch <branch>       Flatpak branch (default: stable)
+  --output <file>         Output .flatpak file path
+  --output-dir <dir>      Output directory (default: flatpak/output)
+  --version <version>     Override version (default: read from src-tauri/tauri.conf.json)
+  --date <YYYY-MM-DD>     Override metainfo release date (default: today or SOURCE_DATE_EPOCH)
+  --keep-work             Keep the temporary build directory for troubleshooting
+  --verbose               Show verbose flatpak-builder logs`);
   process.exit(0);
 }
 
 if (process.platform !== 'linux') {
-  fail('Flatpak 只能在 Linux 上构建');
+  fail('Flatpak can only be built on Linux');
 }
 
 const tauriConfig = JSON.parse(readFileSync(join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
@@ -94,13 +94,13 @@ function archFromTarget(target) {
   if (!target) return '';
   if (/^(x86_64|amd64)/.test(target)) return 'x86_64';
   if (/^(aarch64|arm64)/.test(target)) return 'aarch64';
-  fail(`不支持的 Rust 目标: ${target}`);
+  fail(`Unsupported Rust target: ${target}`);
 }
 
 function hostArch() {
   if (process.arch === 'x64') return 'x86_64';
   if (process.arch === 'arm64') return 'aarch64';
-  fail(`不支持的宿主架构: ${process.arch}`);
+  fail(`Unsupported host architecture: ${process.arch}`);
 }
 
 const target = String(opts.target || process.env.TARGET || '');
@@ -108,7 +108,7 @@ const arch = (() => {
   const raw = String(opts.arch || process.env.FLATPAK_ARCH || archFromTarget(target) || hostArch());
   if (raw === 'x86_64' || raw === 'amd64') return 'x86_64';
   if (raw === 'aarch64' || raw === 'arm64') return 'aarch64';
-  fail(`不支持的 Flatpak 架构: ${raw}（仅支持 x86_64 / aarch64）`);
+  fail(`Unsupported Flatpak architecture: ${raw} (only x86_64 / aarch64 are supported)`);
 })();
 
 const branch = String(opts.branch || process.env.FLATPAK_BRANCH || 'stable');
@@ -132,14 +132,14 @@ binaryCandidates.push(join(root, 'src-tauri', 'target', 'release', 'smtc2web'));
 const binary = binaryCandidates.find((candidate) => existsSync(candidate));
 if (!binary) {
   fail(
-    `未找到已构建的 smtc2web 二进制（已查找: ${binaryCandidates.join(', ')}）。\n` +
-      '请先运行 `pnpm tauri build`，或通过 --binary 指定可执行文件路径。',
+    `Built smtc2web binary not found (searched: ${binaryCandidates.join(', ')}).\n` +
+      'Run `pnpm tauri build` first, or specify the executable path with --binary.',
   );
 }
 
 const licensesDir = join(root, 'src-tauri', 'third-party-licenses');
 if (!existsSync(join(licensesDir, 'index.html'))) {
-  fail('缺少 src-tauri/third-party-licenses/index.html，请先运行 `pnpm licenses:generate`。');
+  fail('Missing src-tauri/third-party-licenses/index.html; run `pnpm licenses:generate` first.');
 }
 
 const iconFiles = [
@@ -151,7 +151,7 @@ const iconFiles = [
 ];
 for (const [source] of iconFiles) {
   if (!existsSync(join(root, 'src-tauri', 'icons', source))) {
-    fail(`缺少图标文件: src-tauri/icons/${source}`);
+    fail(`Missing icon file: src-tauri/icons/${source}`);
   }
 }
 
@@ -168,19 +168,19 @@ function run(command, args) {
   const result = spawnSync(command, args, { stdio: 'inherit' });
   if (result.error) {
     if (result.error.code === 'ENOENT') {
-      fail(`未找到 ${command}，请先安装 Flatpak 构建工具（flatpak / flatpak-builder）`);
+      fail(`${command} not found; install the Flatpak build tools first (flatpak / flatpak-builder)`);
     }
     throw result.error;
   }
   if (result.status !== 0) {
-    fail(`${command} 退出码 ${result.status}`);
+    fail(`${command} exited with code ${result.status}`);
   }
 }
 
 for (const tool of ['flatpak', 'flatpak-builder']) {
   const probe = spawnSync(tool, ['--version'], { stdio: 'ignore' });
   if (probe.error || probe.status !== 0) {
-    fail(`未找到 ${tool}，请先安装 Flatpak 构建工具`);
+    fail(`${tool} not found; install the Flatpak build tools first`);
   }
 }
 
@@ -195,8 +195,8 @@ if (
       .status !== 0)
 ) {
   console.warn(
-    `提示: 未检测到 org.gnome.Platform//${runtimeVersion} 或 org.gnome.Sdk//${runtimeVersion}，` +
-      `构建可能会失败。可先运行:\n` +
+    `Note: org.gnome.Platform//${runtimeVersion} or org.gnome.Sdk//${runtimeVersion} was not found; ` +
+      `the build may fail. You can run:\n` +
       `  flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo\n` +
       `  flatpak install flathub org.gnome.Platform//${runtimeVersion} org.gnome.Sdk//${runtimeVersion}`,
   );
@@ -221,7 +221,7 @@ try {
   const metainfo = readFileSync(join(flatpakDir, `${APP_ID}.metainfo.xml`), 'utf8');
   const releasePattern = /(<release\s+version=")[^"]*("\s+date=")[^"]*(")/;
   if (!releasePattern.test(metainfo)) {
-    fail(`${APP_ID}.metainfo.xml 缺少 <release version="..." date="..."> 条目`);
+    fail(`${APP_ID}.metainfo.xml is missing a <release version="..." date="..."> entry`);
   }
   const stagedMetainfo = metainfo.replace(
     releasePattern,
@@ -280,11 +280,11 @@ try {
     branch,
   ]);
 
-  console.log(`\nFlatpak 单文件包已生成: ${output}`);
-  console.log(`安装命令: flatpak install --user ${JSON.stringify(output)}`);
+  console.log(`\nFlatpak bundle generated: ${output}`);
+  console.log(`Install command: flatpak install --user ${JSON.stringify(output)}`);
 } finally {
   if (keepWork) {
-    console.log(`临时构建目录已保留: ${workDir}`);
+    console.log(`Temporary build directory kept: ${workDir}`);
   } else {
     rmSync(workDir, { recursive: true, force: true });
   }

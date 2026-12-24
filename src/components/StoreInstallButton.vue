@@ -94,7 +94,7 @@ async function handleClick() {
   } catch (e) {
     status.value = "error";
     errorMsg.value = e instanceof Error ? e.message : String(e);
-    console.error("安装主题失败:", e);
+    console.error("Failed to install theme:", e);
   }
 }
 

@@ -70,7 +70,7 @@ pub fn run(state: Shared) -> Result<(), String> {
 
     loop {
         if FILTER_REFRESH_REQUESTED.swap(false, Ordering::SeqCst) {
-            crate::log_debug!("进程过滤器已更新，正在重新评估当前媒体会话");
+            crate::log_debug!("Process filter updated; re-evaluating current media session");
         }
 
         // 每轮实时读取过滤器，使保存配置后无需重启即可生效。
@@ -140,7 +140,7 @@ fn create_manager() -> Result<Manager, String> {
             }
             Err(error) => {
                 crate::log_warn!(
-                    "媒体监听器初始化失败，{} 秒后重试: {}",
+                    "Failed to initialize media listener; retrying in {}s: {}",
                     delay.as_secs(),
                     error
                 );

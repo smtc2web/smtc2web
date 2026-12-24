@@ -162,7 +162,7 @@ async function openExternal(url: string) {
             await tauriInvoke("open_url", { url });
             return;
         } catch (e) {
-            console.error("打开外部链接失败:", e);
+            console.error("Failed to open external link:", e);
         }
     }
     window.open(url, "_blank", "noopener,noreferrer");
@@ -174,19 +174,19 @@ onMounted(async () => {
         const { getVersion } = await import("@tauri-apps/api/app");
         version.value = await getVersion();
     } catch (e) {
-        console.error("读取应用版本失败:", e);
+        console.error("Failed to read app version:", e);
     }
     try {
         paths.value = await tauriInvoke<{ themes_dir: string; logs_dir: string }>(
             "get_app_paths"
         );
     } catch (e) {
-        console.error("读取本地路径失败:", e);
+        console.error("Failed to read local paths:", e);
     }
     try {
         codename.value = (await tauriInvoke<string>("get_release_codename")) ?? "";
     } catch (e) {
-        console.error("读取版本代号失败:", e);
+        console.error("Failed to read release codename:", e);
     }
 });
 </script>

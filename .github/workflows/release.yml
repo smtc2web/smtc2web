@@ -138,7 +138,7 @@ jobs:
         run: |
           TAG="${REPAIR_TAG:-$GITHUB_REF_NAME}"
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::无效的版本标签: $TAG"
+            echo "::error::Invalid release tag: $TAG"
             exit 1
           fi
           VERSION="${TAG#v}"
@@ -189,17 +189,17 @@ jobs:
           // 没有任何平台时绝不上传：空清单会被更新器当成「无可用更新」，
           // 且以 --clobber 覆盖掉已有的可用清单，导致全体用户再也收不到更新。
           if (Object.keys(manifest.platforms).length === 0) {
-            console.error('::error::未能从签名文件生成任何平台条目，拒绝覆盖 latest.json');
-            console.error('缺少的签名文件: ' + (missing.join(', ') || '(无)'));
+            console.error('::error::No platform entries could be generated from signature files; refusing to overwrite latest.json');
+            console.error('Missing signature files: ' + (missing.join(', ') || '(none)'));
             process.exit(1);
           }
           if (missing.length > 0) {
             // 允许部分平台缺失（例如某个架构构建失败），但要在日志里明确可见。
-            console.warn('::warning::以下安装包缺少签名，已跳过: ' + missing.join(', '));
+            console.warn('::warning::The following installers are missing signatures and were skipped: ' + missing.join(', '));
           }
 
           fs.writeFileSync('./release-assets/latest.json', JSON.stringify(manifest, null, 2));
-          console.log('已生成 latest.json，平台条目: ' + Object.keys(manifest.platforms).join(', '));
+          console.log('Generated latest.json with platform entries: ' + Object.keys(manifest.platforms).join(', '));
           "
 
           gh release upload "$TAG" --repo "${{ github.repository }}" ./release-assets/latest.json --clobber
@@ -213,7 +213,7 @@ jobs:
           R2_URL="${{ vars.R2_PUBLIC_URL || 'https://download.smtc2web.org' }}"
           TAG="${REPAIR_TAG:-$GITHUB_REF_NAME}"
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::无效的版本标签: $TAG"
+            echo "::error::Invalid release tag: $TAG"
             exit 1
           fi
 

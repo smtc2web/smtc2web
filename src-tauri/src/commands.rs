@@ -78,13 +78,13 @@ pub(crate) async fn set_theme(theme_name: String) -> Result<(), String> {
     match LIVE_TX.send(LiveMsg::Reload) {
         Ok(receivers) => {
             log_info!(
-                "主题已切换为 {}，已向 {} 个主题页面广播刷新命令",
+                "Theme switched to {}; broadcast reload to {} theme page(s)",
                 theme_name,
                 receivers
             );
         }
         Err(_) => {
-            log_info!("主题已切换为 {}，当前没有已连接的主题页面", theme_name);
+            log_info!("Theme switched to {}; no connected theme pages", theme_name);
         }
     }
 
@@ -341,7 +341,7 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
 
     // 进程过滤器变化：立即让媒体监听重新匹配当前会话，无需重启应用。
     if filter_changed {
-        log_info!("进程过滤器已更新，正在重新加载媒体监听");
+        log_info!("Process filter updated; reloading media monitor");
         media::refresh_process_filter();
     }
 
@@ -374,14 +374,14 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
                 Ok((tx, handle)) => {
                     store_server(tx, handle, address, config_dto.server_port)?;
                     log_info!(
-                        "配置已保存，Web 服务器已重载到 http://{}:{}",
+                        "Config saved; web server reloaded at http://{}:{}",
                         address,
                         config_dto.server_port
                     );
                 }
                 Err(e) => {
                     log_error!(
-                        "配置已保存，但 Web 服务器重载到 {}:{} 失败: {}",
+                        "Config saved, but failed to reload web server at {}:{}: {}",
                         address,
                         config_dto.server_port,
                         e
@@ -392,7 +392,7 @@ pub(crate) async fn save_config(config_dto: ConfigDto) -> Result<(), String> {
                             start_server(shared, old_address, old_port, new_theme.clone()).await
                     {
                         store_server(tx, handle, old_address, old_port)?;
-                        log_warn!("已回退到原监听地址 http://{}:{}", old_address, old_port);
+                        log_warn!("Fell back to previous listen address http://{}:{}", old_address, old_port);
                     }
                     return Err(format!("Web 服务器重载失败: {}", e));
                 }
@@ -463,7 +463,7 @@ pub(crate) struct AppPaths {
 
 /// 用系统默认程序打开本地文件或目录。
 fn open_path(path: &std::path::Path) -> Result<(), String> {
-    log_info!("打开本地路径: {}", path.display());
+    log_info!("Opening local path: {}", path.display());
     open::that(path).map_err(|e| format!("打开路径失败: {}", e))
 }
 
@@ -559,7 +559,7 @@ pub(crate) async fn download_theme_from_store(
     }
 
     // 发起流式下载
-    log_info!("正在从商店下载主题: {} -> {}", slug, download_url);
+    log_info!("Downloading theme from store: {} -> {}", slug, download_url);
     let response = reqwest::get(&download_url)
         .await
         .map_err(|e| format!("下载主题失败: {}", e))?;
@@ -643,11 +643,11 @@ pub(crate) async fn download_theme_from_store(
 
     match result {
         Ok(name) => {
-            log_info!("商店主题安装成功: {}", name);
+            log_info!("Store theme installed: {}", name);
             Ok(name)
         }
         Err(e) => {
-            log_error!("商店主题安装失败: {}", e);
+            log_error!("Failed to install store theme: {}", e);
             Err(format!("安装主题失败: {}", e))
         }
     }

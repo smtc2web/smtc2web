@@ -46,7 +46,7 @@ impl Logger {
 
         // 确保日志目录存在
         if let Err(e) = fs::create_dir_all(&log_dir) {
-            eprintln!("创建日志目录失败: {}", e);
+            eprintln!("Failed to create log directory: {}", e);
         }
 
         let logger = Self {
@@ -95,11 +95,11 @@ impl Logger {
         {
             Ok(mut file) => {
                 if let Err(e) = file.write_all(log_entry.as_bytes()) {
-                    eprintln!("写入日志失败: {}", e);
+                    eprintln!("Failed to write log: {}", e);
                 }
             }
             Err(e) => {
-                eprintln!("打开日志文件失败: {}", e);
+                eprintln!("Failed to open log file: {}", e);
             }
         }
     }
@@ -134,12 +134,12 @@ impl Logger {
                             if let Err(e) = fs::remove_file(&path) {
                                 self.log(
                                     LogLevel::Warn,
-                                    &format!("删除旧日志文件失败: {} - {}", path.display(), e),
+                                    &format!("Failed to delete old log file: {} - {}", path.display(), e),
                                 );
                             } else {
                                 self.log(
                                     LogLevel::Info,
-                                    &format!("已删除旧日志文件: {}", path.display()),
+                                    &format!("Deleted old log file: {}", path.display()),
                                 );
                             }
                         }
@@ -147,7 +147,7 @@ impl Logger {
                 }
             }
             Err(e) => {
-                eprintln!("读取日志目录失败: {}", e);
+                eprintln!("Failed to read log directory: {}", e);
             }
         }
     }

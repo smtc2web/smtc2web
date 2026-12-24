@@ -246,7 +246,7 @@ pub async fn start_server(
 
     // 主题/服务器热重载 SSE 端点。
     let reload = warp::path!("__reload").and(warp::get()).map(|| {
-        log_info!("主题页面已连接到热重载通道 (/__reload)");
+        log_info!("Theme page connected to hot-reload channel (/__reload)");
         let rx = LIVE_TX.subscribe();
         let stream = BroadcastStream::new(rx)
             // 收到 Shutdown 时结束流，主动断开连接以便旧监听端口尽快释放。
@@ -275,7 +275,7 @@ pub async fn start_server(
 
     if !address.is_loopback() {
         log_warn!(
-            "Web 服务器绑定到非回环地址 {}，局域网内可无鉴权访问媒体信息与主题文件",
+            "Web server bound to non-loopback address {}; media info and theme files are accessible on the LAN without authentication",
             address
         );
     }
@@ -300,7 +300,7 @@ pub async fn start_server(
             });
 
         let server_handle = tokio::spawn(server.run());
-        log_info!("Web 服务器已启动: http://{}:{}", address, port);
+        log_info!("Web server started: http://{}:{}", address, port);
         return Ok((tx, server_handle));
     }
 

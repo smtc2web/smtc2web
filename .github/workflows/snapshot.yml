@@ -121,7 +121,7 @@ jobs:
           # Snapshot 版本形如 v1.0.0-snapshot.1 / v1.0.0-snapshot，后缀由 tauri.conf.json
           # 的版本号决定；这里只校验「v + 版本号 + -snapshot 后缀」的总体形状，不锁定具体后缀。
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-snapshot ]]; then
-            echo "::error::无效的 Snapshot 标签: $TAG"
+            echo "::error::Invalid Snapshot tag: $TAG"
             exit 1
           fi
           VERSION="${TAG#v}"
@@ -167,16 +167,16 @@ jobs:
 
           // 同 release.yml：空清单会以 --clobber 覆盖掉可用清单，必须直接失败。
           if (Object.keys(manifest.platforms).length === 0) {
-            console.error('::error::未能从签名文件生成任何平台条目，拒绝覆盖 latest.json');
-            console.error('缺少的签名文件: ' + (missing.join(', ') || '(无)'));
+            console.error('::error::No platform entries could be generated from signature files; refusing to overwrite latest.json');
+            console.error('Missing signature files: ' + (missing.join(', ') || '(none)'));
             process.exit(1);
           }
           if (missing.length > 0) {
-            console.warn('::warning::以下安装包缺少签名，已跳过: ' + missing.join(', '));
+            console.warn('::warning::The following installers are missing signatures and were skipped: ' + missing.join(', '));
           }
 
           fs.writeFileSync('latest.json', JSON.stringify(manifest, null, 2));
-          console.log('已生成 latest.json，平台条目: ' + Object.keys(manifest.platforms).join(', '));
+          console.log('Generated latest.json with platform entries: ' + Object.keys(manifest.platforms).join(', '));
           "
 
           gh release upload "$TAG" latest.json --clobber

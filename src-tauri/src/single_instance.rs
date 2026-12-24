@@ -41,11 +41,11 @@ impl SingleInstance {
 
             let handle = match handle_result {
                 Ok(h) => h,
-                Err(_) => return Err("创建互斥锁失败".to_string()),
+                Err(_) => return Err("Failed to create mutex".to_string()),
             };
 
             if handle.is_invalid() {
-                return Err("创建互斥锁失败".to_string());
+                return Err("Failed to create mutex".to_string());
             }
 
             let error = GetLastError();
@@ -53,10 +53,10 @@ impl SingleInstance {
                 let _ = CloseHandle(handle);
 
                 if let Err(e) = that(running_instance_url()) {
-                    log_error!("打开浏览器失败: {}", e);
+                    log_error!("Failed to open browser: {}", e);
                 }
 
-                return Err("程序已在运行".to_string());
+                return Err("Application is already running".to_string());
             }
 
             Ok(SingleInstance { handle })
@@ -85,16 +85,16 @@ impl SingleInstance {
         use named_lock::NamedLock;
 
         let lock: &'static NamedLock = Box::leak(Box::new(
-            NamedLock::create(name).map_err(|e| format!("创建互斥锁失败: {}", e))?,
+            NamedLock::create(name).map_err(|e| format!("Failed to create mutex: {}", e))?,
         ));
         match lock.try_lock() {
             Ok(guard) => Ok(SingleInstance { _guard: guard }),
             Err(_) => {
                 if let Err(e) = that(running_instance_url()) {
-                    log_error!("打开浏览器失败: {}", e);
+                    log_error!("Failed to open browser: {}", e);
                 }
 
-                Err("程序已在运行".to_string())
+                Err("Application is already running".to_string())
             }
         }
     }

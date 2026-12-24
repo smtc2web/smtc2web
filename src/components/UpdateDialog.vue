@@ -149,7 +149,7 @@ async function handleDownload() {
   try {
     await updateStore.downloadAndInstall()
   } catch (e) {
-    console.error('下载更新失败:', e)
+    console.error('Failed to download update:', e)
   }
 }
 </script>

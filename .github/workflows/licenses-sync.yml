@@ -53,12 +53,12 @@ jobs:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           if [ "$ACTOR" != "dependabot[bot]" ]; then
-            echo "不是 Dependabot 触发的运行（actor=$ACTOR），跳过"
+            echo "Not a Dependabot-triggered run (actor=$ACTOR); skipping"
             echo "proceed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if ! printf '%s' "$HEAD_BRANCH" | grep -q '^dependabot/'; then
-            echo "分支不在 dependabot/ 命名空间（$HEAD_BRANCH），跳过"
+            echo "Branch is not in the dependabot/ namespace ($HEAD_BRANCH); skipping"
             echo "proceed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -71,7 +71,7 @@ jobs:
           PAT: ${{ secrets.DEPENDABOT_PAT }}
         run: |
           if [ -z "$PAT" ]; then
-            echo "::error::缺少 DEPENDABOT_PAT。用 GITHUB_TOKEN 推送的提交不会触发后续 Check，必须配置 PAT。"
+            echo "::error::DEPENDABOT_PAT is missing. Commits pushed with GITHUB_TOKEN will not trigger subsequent Check runs; a PAT is required."
             exit 1
           fi
 
@@ -113,8 +113,8 @@ jobs:
         run: |
           set -euo pipefail
           if git diff --quiet -- src-tauri/third-party-licenses; then
-            echo "清单与本提交对应的依赖一致，无需补提交。"
-            echo "若 Check 仍然失败，说明是依赖自身的编译/测试问题，需人工处理。" >> "$GITHUB_STEP_SUMMARY"
+            echo "License manifests match the dependencies for this commit; no follow-up commit needed."
+            echo "If Check still fails, it is due to a build/test issue in the dependencies themselves and requires manual investigation." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
@@ -126,13 +126,13 @@ jobs:
           # 推送期间 PR 分支可能已被新的 Dependabot 提交推进，重试并 rebase
           for i in 1 2 3; do
             if git push origin "HEAD:$BRANCH"; then
-              echo "已将清单同步提交推送到 $BRANCH" >> "$GITHUB_STEP_SUMMARY"
+              echo "Pushed the license manifest sync commit to $BRANCH" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "第 $i 次推送失败，拉取远端后重试"
+            echo "Push attempt $i failed; fetching from remote and retrying"
             git fetch origin "$BRANCH"
             git rebase "origin/$BRANCH" || { git rebase --abort; exit 1; }
             sleep $((i * 5))
           done
-          echo "::error::推送许可证清单失败，请本地运行 pnpm licenses:generate 后手动提交"
+          echo "::error::Failed to push the license manifest; run pnpm licenses:generate locally and commit manually"
           exit 1

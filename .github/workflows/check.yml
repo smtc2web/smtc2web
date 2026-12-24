@@ -210,7 +210,7 @@ jobs:
       - name: verify license list is up to date
         run: |
           git diff --exit-code --stat -- src-tauri/third-party-licenses || {
-            echo "::error::third-party-licenses/ 与当前依赖不一致，请本地运行 pnpm licenses:generate 并提交更新后的清单"
+            echo "::error::third-party-licenses/ is out of sync with current dependencies; run pnpm licenses:generate locally and commit the updated manifests"
             exit 1
           }
 

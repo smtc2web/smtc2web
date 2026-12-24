@@ -48,7 +48,7 @@ export const useUpdateStore = defineStore("update", () => {
       }
       return result;
     } catch (e) {
-      console.error("检查更新失败:", e);
+      console.error("Failed to check for updates:", e);
       lastResult.value = {
         has_update: false,
         current_version: "",
@@ -76,7 +76,7 @@ export const useUpdateStore = defineStore("update", () => {
     try {
       await tauriInvoke("start_update");
     } catch (e) {
-      console.error("下载更新失败:", e);
+      console.error("Failed to download update:", e);
       downloadError.value = String(e);
       throw e;
     } finally {

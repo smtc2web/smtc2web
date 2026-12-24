@@ -76,7 +76,7 @@ pub async fn check_update(
 
     // Flatpak 应用目录只读，且由 Flatpak 统一管理更新，不能在应用内安装更新包。
     if crate::is_flatpak() {
-        log_info!("检测到 Flatpak 环境，跳过应用内更新检查（由 Flatpak 负责更新）");
+        log_info!("Flatpak environment detected; skipping in-app update check (updates are managed by Flatpak)");
         return Ok(UpdateCheckResult {
             has_update: false,
             current_version: current.clone(),
@@ -92,7 +92,7 @@ pub async fn check_update(
     match updater.check().await {
         Ok(Some(update)) => {
             log_info!(
-                "发现新版本: {} -> {}",
+                "New version found: {} -> {}",
                 update.current_version,
                 update.version
             );
@@ -101,7 +101,7 @@ pub async fn check_update(
             let blog_notes = fetch_blog_changelog(&update.version, use_chinese).await;
             if blog_notes.is_none() {
                 log_warn!(
-                    "未能从博客获取 v{} 的更新日志，回退到更新包说明",
+                    "Failed to fetch changelog for v{} from blog; falling back to release notes",
                     update.version
                 );
             }
@@ -157,7 +157,7 @@ pub async fn start_update(app: AppHandle) -> Result<(), String> {
         .take()
         .ok_or("没有待安装的更新，请先检查更新")?;
 
-    log_info!("开始下载并安装更新: {}", update.version);
+    log_info!("Starting download and install of update: {}", update.version);
 
     let downloaded = std::sync::Arc::new(AtomicU64::new(0));
 
@@ -303,7 +303,7 @@ fn install_linux_package(bytes: &[u8], package: LinuxPackage) -> Result<(), Stri
     match run_elevated("pkexec", command, args, &package_path) {
         Ok(()) => return Ok(()),
         Err(e) => {
-            log_warn!("通过 pkexec 安装更新失败: {}", e);
+            log_warn!("Failed to install update via pkexec: {}", e);
             if last_error.is_none() {
                 last_error = Some(e);
             }
@@ -315,7 +315,7 @@ fn install_linux_package(bytes: &[u8], package: LinuxPackage) -> Result<(), Stri
         match run_sudo_with_password(&password, command, args, &package_path) {
             Ok(()) => return Ok(()),
             Err(e) => {
-                log_warn!("通过 sudo 安装更新失败: {}", e);
+                log_warn!("Failed to install update via sudo: {}", e);
                 last_error = Some(e);
             }
         }
@@ -475,26 +475,26 @@ async fn fetch_blog_changelog(version: &str, chinese: bool) -> Option<String> {
     let response = match client.get(&url).send().await {
         Ok(response) => response,
         Err(e) => {
-            log_warn!("请求博客更新日志失败 ({}): {}", url, e);
+            log_warn!("Failed to request blog changelog ({}): {}", url, e);
             return None;
         }
     };
 
     if !response.status().is_success() {
-        log_warn!("博客更新日志不存在 ({}): HTTP {}", url, response.status());
+        log_warn!("Blog changelog not found ({}): HTTP {}", url, response.status());
         return None;
     }
     if response
         .content_length()
         .is_some_and(|len| len as usize > MAX_CHANGELOG_HTML_BYTES)
     {
-        log_warn!("博客更新日志页面过大，已忽略: {}", url);
+        log_warn!("Blog changelog page too large; ignored: {}", url);
         return None;
     }
 
     let html = response.text().await.ok()?;
     if html.len() > MAX_CHANGELOG_HTML_BYTES {
-        log_warn!("博客更新日志页面过大，已忽略: {}", url);
+        log_warn!("Blog changelog page too large; ignored: {}", url);
         return None;
     }
 

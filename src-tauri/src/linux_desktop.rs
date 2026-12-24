@@ -68,7 +68,7 @@ pub fn ensure_desktop_entry() {
         let _ = fs::create_dir_all(parent);
     }
     if let Err(e) = fs::write(&user_entry, desktop) {
-        crate::log_warn!("写入桌面入口失败: {}", e);
+        crate::log_warn!("Failed to write desktop entry: {}", e);
     }
 }
 
@@ -127,6 +127,6 @@ fn write_icon(data_home: &Path, app_id: &str) {
         let _ = fs::create_dir_all(parent);
     }
     if let Err(e) = fs::write(&icon_path, ICON) {
-        crate::log_warn!("写入桌面图标失败: {}", e);
+        crate::log_warn!("Failed to write desktop icon: {}", e);
     }
 }

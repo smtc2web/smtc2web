@@ -29,7 +29,7 @@ export const useConfigStore = defineStore("config", () => {
         Object.assign(config, data);
       }
     } catch (e) {
-      console.error("加载配置失败:", e);
+      console.error("Failed to load config:", e);
     }
   }
 
@@ -44,7 +44,7 @@ export const useConfigStore = defineStore("config", () => {
       saved.value = true;
       setTimeout(() => (saved.value = false), 2000);
     } catch (e) {
-      console.error("保存配置失败:", e);
+      console.error("Failed to save config:", e);
       alert("保存配置失败: " + e);
     } finally {
       loading.value = false;
@@ -59,7 +59,7 @@ export const useConfigStore = defineStore("config", () => {
         return appId;
       }
     } catch (e) {
-      console.error("获取当前应用ID失败:", e);
+      console.error("Failed to get current app ID:", e);
     }
     return "";
   }

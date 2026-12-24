@@ -386,7 +386,7 @@ export const useThemeStorePage = defineStore("themeStorePage", () => {
       await storeApi.downloadAndInstall(theme.download_url, theme.slug);
       return true;
     } catch (e) {
-      console.error("安装主题失败:", e);
+      console.error("Failed to install theme:", e);
       throw e;
     } finally {
       const next = { ...installing.value };

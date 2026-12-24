@@ -250,12 +250,12 @@ screenshot = "screenshot.png"
             .unwrap_or("screenshot.png")
             .to_string();
 
-        log_debug!("默认主题截图配置: '{}'", screenshot);
+        log_debug!("Default theme screenshot config: '{}'", screenshot);
 
         // 从嵌入的资源中读取截图并转换为 Base64
         let screenshot_path = if let Some(screenshot_data) = DefaultTheme::get(&screenshot) {
             log_debug!(
-                "默认主题截图文件找到，大小: {} 字节",
+                "Default theme screenshot found, size: {} bytes",
                 screenshot_data.data.len()
             );
             // 根据文件扩展名判断 MIME 类型
@@ -271,10 +271,10 @@ screenshot = "screenshot.png"
                 mime,
                 STANDARD.encode(&screenshot_data.data)
             );
-            log_debug!("默认主题 Base64 编码完成，长度: {}", result.len());
+            log_debug!("Default theme Base64 encoding complete, length: {}", result.len());
             result
         } else {
-            log_warn!("默认主题截图文件 '{}' 未找到", screenshot);
+            log_warn!("Default theme screenshot '{}' not found", screenshot);
             // 如果找不到截图，返回空字符串
             String::new()
         };
@@ -300,21 +300,21 @@ screenshot = "screenshot.png"
     /// 解析主题配置
     fn parse_theme_config(theme_folder: &str) -> Option<ThemeInfo> {
         if validate_theme_folder(theme_folder).is_err() {
-            log_warn!("跳过非法主题目录: {}", theme_folder);
+            log_warn!("Skipping invalid theme directory: {}", theme_folder);
             return None;
         }
 
         let config_path = Self::get_theme_config_path(theme_folder);
 
         if !config_path.exists() {
-            log_debug!("  配置文件不存在: {:?}", config_path);
+            log_debug!("  Config file not found: {:?}", config_path);
             return None;
         }
 
         let content = match fs::read_to_string(&config_path) {
             Ok(c) => c,
             Err(e) => {
-                log_error!("  读取配置文件失败: {}", e);
+                log_error!("  Failed to read config file: {}", e);
                 return None;
             }
         };
@@ -322,7 +322,7 @@ screenshot = "screenshot.png"
         let config: toml::Value = match toml::from_str(&content) {
             Ok(c) => c,
             Err(e) => {
-                log_error!("  解析 TOML 失败: {}", e);
+                log_error!("  Failed to parse TOML: {}", e);
                 return None;
             }
         };
@@ -344,14 +344,14 @@ screenshot = "screenshot.png"
             .unwrap_or("")
             .to_string();
 
-        log_debug!("  主题 '{}' 截图配置: '{}'", name, screenshot);
+        log_debug!("  Theme '{}' screenshot config: '{}'", name, screenshot);
 
         // 验证截图路径：禁止网络 URL，只允许本地相对路径
         let screenshot_path = if screenshot.is_empty() {
-            log_debug!("  主题 '{}' 没有配置截图", name);
+            log_debug!("  Theme '{}' has no screenshot configured", name);
             String::new()
         } else if screenshot.starts_with("http://") || screenshot.starts_with("https://") {
-            log_warn!("  主题 '{}' 的截图使用了网络 URL，已忽略", name);
+            log_warn!("  Theme '{}' screenshot uses a network URL; ignored", name);
             String::new()
         } else {
             // 只允许读取主题目录内的本地图片，防止恶意 theme.toml 通过
@@ -380,7 +380,7 @@ screenshot = "screenshot.png"
                     match fs::metadata(&path) {
                         Ok(meta) if meta.len() > MAX_SCREENSHOT_SIZE => {
                             log_warn!(
-                                "  主题 '{}' 的截图文件过大（{} 字节），已忽略",
+                                "  Theme '{}' screenshot file too large ({} bytes); ignored",
                                 name,
                                 meta.len()
                             );
@@ -390,14 +390,14 @@ screenshot = "screenshot.png"
                         // 避免把整张图片 Base64 编码后塞进 IPC 响应和 JS 堆。
                         Ok(_) => path.to_string_lossy().into_owned(),
                         Err(e) => {
-                            log_warn!("读取主题 '{}' 的截图文件信息失败: {}", name, e);
+                            log_warn!("Failed to read screenshot metadata for theme '{}': {}", name, e);
                             String::new()
                         }
                     }
                 }
                 _ => {
                     log_warn!(
-                        "  主题 '{}' 的截图路径无效或越出主题目录，已忽略: '{}'",
+                        "  Theme '{}' screenshot path is invalid or outside the theme directory; ignored: '{}'",
                         name,
                         screenshot
                     );
@@ -427,7 +427,7 @@ screenshot = "screenshot.png"
         let default_theme = Self::get_default_theme_info();
         themes.push(default_theme);
 
-        log_info!("扫描主题目录: {:?}", themes_dir);
+        log_info!("Scanning themes directory: {:?}", themes_dir);
 
         if let Ok(entries) = fs::read_dir(&themes_dir) {
             for entry in entries.flatten() {
@@ -439,27 +439,27 @@ screenshot = "screenshot.png"
 
                     // 跳过 default 文件夹（默认主题使用内置的）
                     if folder_name == "default" {
-                        log_debug!("发现文件夹: {} (跳过，使用内置默认主题)", folder_name);
+                        log_debug!("Found folder: {} (skipped, using built-in default theme)", folder_name);
                         continue;
                     }
 
-                    log_debug!("发现文件夹: {}", folder_name);
+                    log_debug!("Found folder: {}", folder_name);
 
                     let config_path = Self::get_theme_config_path(&folder_name);
-                    log_debug!("  配置文件路径: {:?}", config_path);
-                    log_debug!("  配置文件存在: {}", config_path.exists());
+                    log_debug!("  Config file path: {:?}", config_path);
+                    log_debug!("  Config file exists: {}", config_path.exists());
 
                     if let Some(theme_info) = Self::parse_theme_config(&folder_name) {
-                        log_info!("  成功解析主题: {}", theme_info.name);
+                        log_info!("  Parsed theme successfully: {}", theme_info.name);
                         themes.push(theme_info);
                     } else {
-                        log_debug!("  解析主题失败，跳过");
+                        log_debug!("  Failed to parse theme; skipping");
                     }
                 }
             }
         }
 
-        log_info!("扫描完成，共找到 {} 个主题", themes.len());
+        log_info!("Scan complete; found {} theme(s)", themes.len());
         Ok(themes)
     }
 
@@ -749,9 +749,9 @@ screenshot = "screenshot.png"
             .env("GIT_ALLOW_PROTOCOL", "https");
 
         log_info!(
-            "正在从 Git 克隆主题: {} (分支: {}) -> {:?}",
+            "Cloning theme from Git: {} (branch: {}) -> {:?}",
             parsed,
-            if branch.is_empty() { "默认" } else { branch },
+            if branch.is_empty() { "default" } else { branch },
             theme_dir
         );
 
@@ -789,7 +789,7 @@ screenshot = "screenshot.png"
             ));
         }
 
-        log_info!("Git 主题安装成功: {}", folder_name);
+        log_info!("Git theme installed: {}", folder_name);
         Ok(folder_name)
     }
 
@@ -806,7 +806,7 @@ screenshot = "screenshot.png"
             ));
         }
 
-        log_info!("正在更新 Git 主题: {}", folder_name);
+        log_info!("Updating Git theme: {}", folder_name);
 
         let output = git_command()
             .arg("-c")
@@ -828,7 +828,7 @@ screenshot = "screenshot.png"
             )));
         }
 
-        log_info!("Git 主题更新成功: {}", folder_name);
+        log_info!("Git theme updated: {}", folder_name);
         Ok(())
     }
 

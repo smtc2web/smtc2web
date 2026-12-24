@@ -30,18 +30,18 @@ jobs:
       - id: check
         run: |
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then
-            echo "分支推送（$GITHUB_REF），跳过 Beta 构建"
+            echo "Branch push ($GITHUB_REF); skipping Beta build"
             echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           TAG="$GITHUB_REF_NAME"
           # 标签必须形如 v1.2.3+beta.1 / v1.2.3-beta.1 / v1.2.3-rc.1
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[+-] ]]; then
-            echo "非预发布标签: $TAG，跳过 Beta 构建"
+            echo "Not a prerelease tag: $TAG; skipping Beta build"
             echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "预发布标签: $TAG"
+          echo "Prerelease tag: $TAG"
           echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
 
   publish-tauri:

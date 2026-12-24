@@ -54,7 +54,7 @@ fn read_codename(path: &Path) -> String {
         Ok(raw) => raw,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return String::new(),
         Err(e) => {
-            println!("cargo:warning=读取 {} 失败：{e}", path.display());
+            println!("cargo:warning=Failed to read {}: {e}", path.display());
             return String::new();
         }
     };
@@ -67,7 +67,7 @@ fn read_codename(path: &Path) -> String {
             .trim()
             .to_string(),
         Err(e) => {
-            println!("cargo:warning=解析 {} 失败：{e}", path.display());
+            println!("cargo:warning=Failed to parse {}: {e}", path.display());
             String::new()
         }
     }

@@ -216,7 +216,7 @@ async function handlePreview() {
       await tauriInvoke("open_url", { url });
       return;
     } catch (e) {
-      console.error("打开预览失败:", e);
+      console.error("Failed to open preview:", e);
     }
   }
   const opened = window.open(url, "_blank", "noopener,noreferrer");

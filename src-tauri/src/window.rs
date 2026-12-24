@@ -374,7 +374,7 @@ pub(crate) fn schedule_webkit_process_cleanup<R: Runtime>(app: &tauri::AppHandle
         for pid in pids {
             // 只向「父进程是自己、可执行文件名精确匹配 WebKit 辅助进程」的子进程发信号。
             if unsafe { libc::kill(pid, libc::SIGKILL) } == 0 {
-                crate::log_info!("轻量模式：已回收滞留的 WebKit 辅助进程 pid={pid}");
+                crate::log_info!("Lightweight mode: reaped lingering WebKit helper process pid={pid}");
             }
         }
         trim_process_heap();
@@ -503,7 +503,7 @@ pub fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     }
 
     let Some(config) = app.config().app.windows.first().cloned() else {
-        log_error!("找不到主窗口配置，无法重建窗口");
+        log_error!("Main window config not found; cannot rebuild window");
         return;
     };
 
@@ -523,6 +523,6 @@ pub fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
             crate::PENDING_BOOT_SHOW.store(true, Ordering::SeqCst);
             crate::bootstrap::show_window_if_still_hidden(app.clone());
         }
-        Err(e) => log_error!("重建主窗口失败: {}", e),
+        Err(e) => log_error!("Failed to rebuild main window: {}", e),
     }
 }

@@ -32,7 +32,7 @@ pub(crate) fn show_window_if_still_hidden<R: tauri::Runtime>(app: tauri::AppHand
             return;
         }
         if let Some(window) = app.get_webview_window("main") {
-            log_warn!("启动外壳未就绪，超时后直接显示窗口");
+            log_warn!("Boot shell not ready; showing window after timeout");
             let _ = window.show();
             let _ = window.set_focus();
         }
@@ -43,7 +43,7 @@ pub(crate) fn show_window_if_still_hidden<R: tauri::Runtime>(app: tauri::AppHand
 fn resolve_address(config: &config::Config) -> IpAddr {
     config.address.trim().parse::<IpAddr>().unwrap_or_else(|_| {
         log_warn!(
-            "配置中的监听地址 '{}' 无效，已回退到 127.0.0.1",
+            "Invalid listen address '{}' in config; falling back to 127.0.0.1",
             config.address
         );
         IpAddr::from([127, 0, 0, 1])
@@ -89,7 +89,7 @@ fn cleanup_autostart_registry() {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     logger::init();
-    log_info!("应用程序启动");
+    log_info!("Application started");
 
     // Wayland 任务栏按 app_id 查找同名 .desktop 解析图标，未安装时需要自行登记。
     #[cfg(target_os = "linux")]
@@ -107,7 +107,7 @@ pub fn run() {
     let is_restarted = args.contains(&"--restarted".to_string());
 
     if is_restarted {
-        log_info!("应用程序已重启");
+        log_info!("Application restarted");
         std::thread::sleep(Duration::from_millis(500));
     }
 
@@ -145,7 +145,7 @@ pub fn run() {
     {
         Ok(server) => server,
         Err(e) => {
-            log_error!("启动 Web 服务器失败: {}", e);
+            log_error!("Failed to start web server: {}", e);
             std::process::exit(1);
         }
     };
@@ -212,7 +212,7 @@ pub fn run() {
 
             if minimize_to_tray && lightweight_mode {
                 // 轻量模式：启动即销毁窗口，不保留 WebView 内存，仅驻留托盘
-                log_info!("轻量模式：启动时销毁窗口，仅保留后台进程");
+                log_info!("Lightweight mode: destroying window on startup, keeping background process only");
                 let _ = window.destroy();
                 // 销毁刚发生时的 Destroyed 事件可能早于事件循环启动，这里直接补一次回收（issue #51）。
                 #[cfg(target_os = "linux")]
@@ -222,7 +222,7 @@ pub fn run() {
 
                 // 启动时最小化至托盘（由配置 minimize_to_tray 控制）
                 if minimize_to_tray {
-                    log_info!("启动时最小化至系统托盘");
+                    log_info!("Minimizing to system tray on startup");
                     let _ = window.hide();
                 } else {
                     // 不立即显示：等前端启动外壳绘制完成后再显示，

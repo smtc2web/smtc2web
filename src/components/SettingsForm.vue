@@ -371,7 +371,7 @@ async function scanFonts() {
             systemFonts.value = await tauriInvoke<string[]>("list_system_fonts");
         }
     } catch (e) {
-        console.error("扫描系统字体失败:", e);
+        console.error("Failed to scan system fonts:", e);
     } finally {
         scanningFonts.value = false;
     }

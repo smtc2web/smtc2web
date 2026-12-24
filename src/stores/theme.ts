@@ -31,7 +31,7 @@ export async function preloadThemeData(): Promise<void> {
     ]);
     preloaded = { themes, currentTheme, gitThemes };
   } catch (e) {
-    console.error("预加载主题数据失败:", e);
+    console.error("Failed to preload theme data:", e);
   }
 }
 
@@ -81,7 +81,7 @@ export const useThemeStore = defineStore("theme", () => {
         themes.value = mockThemes;
       }
     } catch (e) {
-      console.error("加载主题失败:", e);
+      console.error("Failed to load themes:", e);
       themes.value = mockThemes;
       toast.error(t("messages.theme.loadError"));
     } finally {
@@ -97,7 +97,7 @@ export const useThemeStore = defineStore("theme", () => {
         currentTheme.value = "default";
       }
     } catch (e) {
-      console.error("加载当前主题失败:", e);
+      console.error("Failed to load current theme:", e);
     }
   }
 
@@ -114,7 +114,7 @@ export const useThemeStore = defineStore("theme", () => {
         toast.success(t("messages.theme.switchSuccess") + " (模拟模式)");
       }
     } catch (e: any) {
-      console.error("切换主题失败:", e);
+      console.error("Failed to switch theme:", e);
       const message = e.message || e.toString() || String(e);
       toast.error(t("messages.theme.switchError", { message }));
     }
@@ -137,7 +137,7 @@ export const useThemeStore = defineStore("theme", () => {
               );
             }
           } catch (e: any) {
-            console.error("删除主题失败:", e);
+            console.error("Failed to delete theme:", e);
             const message = e.message || e.toString() || String(e);
             toast.error(t("messages.theme.deleteError", { message }));
           }
@@ -180,7 +180,7 @@ export const useThemeStore = defineStore("theme", () => {
         await loadThemes();
         toast.success(t("messages.theme.uploadSuccess", { name: themeName }));
       } catch (e: any) {
-        console.error("上传主题失败:", e);
+        console.error("Failed to upload theme:", e);
         // 处理 Tauri 返回的错误信息
         const errorMessage = e.message || e.toString() || String(e);
 
@@ -207,7 +207,7 @@ export const useThemeStore = defineStore("theme", () => {
         gitThemes.value = await tauriInvoke<Record<string, GitThemeInfo>>("get_git_themes");
       }
     } catch (e) {
-      console.error("加载 Git 主题信息失败:", e);
+      console.error("Failed to load Git theme info:", e);
     }
   }
 
@@ -228,7 +228,7 @@ export const useThemeStore = defineStore("theme", () => {
         return false;
       }
     } catch (e: any) {
-      console.error("从 Git 安装主题失败:", e);
+      console.error("Failed to install theme from Git:", e);
       const message = e.message || e.toString() || String(e);
       toast.error(t("messages.theme.gitInstallError", { message }));
       return false;
@@ -242,7 +242,7 @@ export const useThemeStore = defineStore("theme", () => {
         toast.success(t("messages.theme.gitUpdateSuccess"));
       }
     } catch (e: any) {
-      console.error("更新 Git 主题失败:", e);
+      console.error("Failed to update Git theme:", e);
       const message = e.message || e.toString() || String(e);
       toast.error(t("messages.theme.gitUpdateError", { message }));
     }
@@ -254,7 +254,7 @@ export const useThemeStore = defineStore("theme", () => {
         return await tauriInvoke<boolean>("check_git_theme_update", { folderName });
       }
     } catch (e) {
-      console.error("检查 Git 主题更新失败:", e);
+      console.error("Failed to check Git theme updates:", e);
     }
     return false;
   }
@@ -279,7 +279,7 @@ export const useThemeStore = defineStore("theme", () => {
     try {
       return convertFileSrc(path);
     } catch (e) {
-      console.error("生成主题截图地址失败:", e);
+      console.error("Failed to build theme screenshot URL:", e);
       return null;
     }
   }

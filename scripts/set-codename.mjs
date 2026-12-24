@@ -14,7 +14,7 @@ const codenameFile = join(root, 'src-tauri', 'release-codename.json');
 
 const codename = (process.argv[2] ?? '').trim();
 if (codename === '') {
-  console.log('提示: 未提供代号，将清空版本代号（关于页不显示）。');
+  console.log('Note: no codename provided; clearing the release codename (hidden on the About page).');
 }
 
 // 写前先校验现有配置可解析，避免把损坏的文件覆盖掉后无从排查。
@@ -22,12 +22,12 @@ if (existsSync(codenameFile)) {
   try {
     JSON.parse(readFileSync(codenameFile, 'utf8'));
   } catch (e) {
-    console.error(`现有 ${codenameFile} 不是合法 JSON，请先修复：${e.message}`);
+    console.error(`Existing ${codenameFile} is not valid JSON; please fix it first: ${e.message}`);
     process.exit(1);
   }
 }
 
 writeFileSync(codenameFile, `${JSON.stringify({ codename }, null, 2)}\n`, 'utf8');
 
-console.log(codename ? `版本代号已设为: ${codename}` : '版本代号已清空');
-console.log('请重新构建应用（pnpm tauri:dev / pnpm tauri:build）使其生效。');
+console.log(codename ? `Release codename set to: ${codename}` : 'Release codename cleared');
+console.log('Rebuild the app (pnpm tauri:dev / pnpm tauri:build) for the change to take effect.');

@@ -56,7 +56,7 @@ pub fn handle_tray_menu_event<R: Runtime>(
             }
         }
         "check_update" => {
-            log_info!("托盘菜单：检查更新");
+            log_info!("Tray menu: check for updates");
             // 先显示主窗口，确保更新结果对话框对用户可见。
             if app.get_webview_window("main").is_some() {
                 // 窗口仍存活（仅隐藏到托盘）：监听已注册，可直接通知前端。
