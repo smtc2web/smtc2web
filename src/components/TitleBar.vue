@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
 .titlebar {
     display: flex;
     align-items: center;
-    height: 44px;
+    height: var(--titlebar-height);
     background-color: var(--ui-bg-primary);
     border-bottom: 1px solid var(--ui-border);
     flex-shrink: 0;

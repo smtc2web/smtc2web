@@ -131,13 +131,14 @@ function getIcon(type: string): string {
   --toast-enter-y: 0px;
 }
 
+/* 顶部位置的吐司需避开标题栏，否则会挡住右上角的最小化/最大化/关闭按钮 */
 .toast-container.top-right {
-  top: 20px;
+  top: calc(var(--titlebar-height) + 12px);
   right: 20px;
 }
 
 .toast-container.top-left {
-  top: 20px;
+  top: calc(var(--titlebar-height) + 12px);
   left: 20px;
   --toast-enter-x: calc(-100% - 16px);
 }
@@ -154,7 +155,7 @@ function getIcon(type: string): string {
 }
 
 .toast-container.top-center {
-  top: 20px;
+  top: calc(var(--titlebar-height) + 12px);
   left: 50%;
   transform: translateX(-50%);
   --toast-enter-x: 0px;
@@ -435,7 +436,7 @@ function getIcon(type: string): string {
   .toast-container {
     left: 10px !important;
     right: 10px !important;
-    top: 10px !important;
+    top: calc(var(--titlebar-height) + 10px) !important;
     bottom: auto !important;
     transform: none !important;
   }

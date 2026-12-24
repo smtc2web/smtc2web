@@ -34,6 +34,9 @@
   --ui-radius-md: 10px;
   --ui-radius-lg: 14px;
 
+  /* 标题栏高度（吐司等浮层需要避开，避免遮挡窗口控制按钮） */
+  --titlebar-height: 44px;
+
   /* 间距 */
   --ui-space-xs: 4px;
   --ui-space-sm: 8px;
