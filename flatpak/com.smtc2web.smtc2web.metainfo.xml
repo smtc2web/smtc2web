@@ -37,9 +37,9 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.0.0+rc.2" date="2026-12-23">
+    <release version="1.0.0+rc.3" date="2026-12-24">
       <description>
-        <p>Adds an SSE endpoint for live now-playing updates and upgrades core dependencies.</p>
+        <p>Fixes toast overlap with window controls and allows installing the store default theme.</p>
       </description>
     </release>
   </releases>
