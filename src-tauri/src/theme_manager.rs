@@ -28,7 +28,7 @@ fn validate_theme_folder(name: &str) -> io::Result<()> {
         || name.len() > MAX_THEME_NAME_LEN
         || name == "."
         || name == ".."
-        || name == "default"
+        || name == "spotify"
         || name.ends_with([' ', '.'])
         || name.chars().any(|c| {
             c.is_control() || !(c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' '))
@@ -281,7 +281,7 @@ screenshot = "screenshot.png"
 
         ThemeInfo {
             name,
-            folder_name: "default".to_string(),
+            folder_name: "spotify".to_string(),
             author,
             version,
             screenshot_path,
@@ -437,8 +437,8 @@ screenshot = "screenshot.png"
                 {
                     let folder_name = folder_name.to_string_lossy().to_string();
 
-                    // 跳过 default 文件夹（默认主题使用内置的）
-                    if folder_name == "default" {
+                    // 跳过 spotify 文件夹（默认主题使用内置的）
+                    if folder_name == "spotify" {
                         log_debug!("Found folder: {} (skipped, using built-in default theme)", folder_name);
                         continue;
                     }
@@ -471,7 +471,6 @@ screenshot = "screenshot.png"
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "无效的文件名"))?
             .to_string();
 
-        validate_theme_folder(&theme_name)?;
         Self::extract_theme_as(zip_path, &theme_name)
     }
 
@@ -695,7 +694,7 @@ screenshot = "screenshot.png"
     /// 获取主题的服务路径
     pub fn get_theme_server_path(theme_folder: &str) -> PathBuf {
         // 默认主题使用空路径（表示使用内置主题）；非法名称同样回退到内置主题。
-        if theme_folder == "default" || validate_theme_folder(theme_folder).is_err() {
+        if theme_folder == "spotify" || validate_theme_folder(theme_folder).is_err() {
             return PathBuf::new();
         }
         Self::get_themes_dir().join(theme_folder)
@@ -909,7 +908,7 @@ mod tests {
             "",
             ".",
             "..",
-            "default",
+            "spotify",
             "../escape",
             "a/b",
             "a\\b",
@@ -930,7 +929,7 @@ mod tests {
 
     #[test]
     fn accepts_normal_theme_names() {
-        for name in ["my-theme", "\u{4e3b}\u{9898}_01", "theme.v2", "Some Theme"] {
+        for name in ["my-theme", "default", "\u{4e3b}\u{9898}_01", "theme.v2", "Some Theme"] {
             assert!(
                 validate_theme_folder(name).is_ok(),
                 "should accept normal theme name: {:?}",

@@ -210,9 +210,9 @@ fn handle_now_stream(s: Shared) -> warp::reply::Response {
     response
 }
 
-/// 根据主题名得到服务器使用的磁盘路径（default 表示使用内嵌主题）。
+/// 根据主题名得到服务器使用的磁盘路径（spotify 表示使用内嵌主题）。
 fn theme_server_path(theme_name: &str) -> PathBuf {
-    if theme_name.is_empty() || theme_name == "default" {
+    if theme_name.is_empty() || theme_name == "spotify" {
         PathBuf::new()
     } else {
         theme_manager::ThemeManager::get_theme_server_path(theme_name)

@@ -64,7 +64,7 @@ export const useThemeStore = defineStore("theme", () => {
   const mockThemes: Theme[] = [
     {
       name: "默认主题",
-      folder_name: "default",
+      folder_name: "spotify",
       author: "smtc2web",
       version: "1.0.0",
       screenshot_path: "",
@@ -94,7 +94,7 @@ export const useThemeStore = defineStore("theme", () => {
       if (hasTauri()) {
         currentTheme.value = await tauriInvoke<string>("get_current_theme");
       } else {
-        currentTheme.value = "default";
+        currentTheme.value = "spotify";
       }
     } catch (e) {
       console.error("Failed to load current theme:", e);

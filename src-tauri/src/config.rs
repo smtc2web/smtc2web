@@ -52,7 +52,7 @@ impl Default for Config {
         Self {
             server_port: 3030,
             address: "127.0.0.1".to_string(),
-            current_theme: "".to_string(),
+            current_theme: "spotify".to_string(),
             locale: "zh-CN".to_string(),
             process_filter: "*".to_string(),
             auto_check_update: true,
@@ -193,7 +193,18 @@ impl Config {
 
         // 读取配置文件并解析
         let content = fs::read_to_string(&config_path)?;
-        let config = toml::from_str(&content)?;
+        let mut config: Self = toml::from_str(&content)?;
+        // 旧版本内置默认主题使用 `default`（或留空）作为目录名，现为内置 spotify 主题；
+        // 只有磁盘上不存在同名 `default` 主题时才迁移，避免影响商店安装的 default 主题。
+        if config.current_theme.is_empty()
+            || (config.current_theme == "default"
+                && !crate::theme_manager::ThemeManager::get_themes_dir()
+                    .join("default")
+                    .join("theme.toml")
+                    .exists())
+        {
+            config.current_theme = "spotify".to_string();
+        }
         Ok(config)
     }
 }
