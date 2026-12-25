@@ -75,6 +75,8 @@ flatpak install --user ./flatpak/output/smtc2web_<版本>_<架构>.flatpak
 - `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`：限制到发布桶的 R2 S3 API 凭据，供 `rclone` 同步仓库
 - 现有的 `CLOUDFLARE_ACCOUNT_ID`、`R2_BUCKET`（变量或 secret）、`TAURI_SIGNING_PRIVATE_KEY` 等发布凭据
 
+Cloudflare R2 会对格式不合法的 `If-Modified-Since` 返回 `400`。部分非英文 locale 下，libostree 会用本地化日期发送条件请求，导致客户端在已有摘要缓存后无法再次读取 `summary.sig`。需要在 Cloudflare 对应域名配置一条 Transform Rule：当请求路径以 `/flatpak/repo/` 开头时移除请求头 `If-Modified-Since`；保留 `If-None-Match` 即可继续使用 ETag 命中 `304`。
+
 签名密钥应使用无交互口令的专用密钥并离线备份：
 
 ```bash
