@@ -1,0 +1,44 @@
+name: R2 diagnostic (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    env:
+      R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+    steps:
+      - name: install rclone
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rclone
+
+      - name: test cache-control upload modes
+        run: |
+          set -u
+          rclone version
+          echo diagnostic > "$RUNNER_TEMP/r2-test"
+          printf 'header no-store: '
+          rclone copyto "$RUNNER_TEMP/r2-test" "r2:${R2_BUCKET}/flatpak/repo/.diag-header" \
+            --header-upload "Cache-Control: no-store" --retries 1 --low-level-retries 1 >/dev/null 2>&1
+          echo $?
+          printf 'metadata no-store: '
+          rclone copyto "$RUNNER_TEMP/r2-test" "r2:${R2_BUCKET}/flatpak/repo/.diag-meta" \
+            --metadata-set "cache-control=no-store" --retries 1 --low-level-retries 1 >/dev/null 2>&1
+          echo $?
+          printf 'metadata summary.sig: '
+          rclone copyto "$RUNNER_TEMP/r2-test" "r2:${R2_BUCKET}/flatpak/repo/summary.sig" \
+            --metadata-set "cache-control=no-store" --retries 1 --low-level-retries 1 >/dev/null 2>&1
+          echo $?
+          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/.diag-header" >/dev/null 2>&1 || true
+          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/.diag-meta" >/dev/null 2>&1 || true
+          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/summary.sig" >/dev/null 2>&1 || true
