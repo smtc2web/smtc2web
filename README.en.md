@@ -36,7 +36,7 @@ the UI speaks 11 languages.
 
 ---
 
-![OBS Connect to smtc2web Screenshot](./screenshot.png)
+![OBS Connect to smtc2web Screenshot](./screenshot-en.png)
 
 > The new icon combines Bootstrap's headphone image with Rust's Ferris character to create an icon of listening to music with headphones.
 
