@@ -22,20 +22,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y rclone
 
-      - name: test retries with S3 metadata
+      - name: test directory copy with header upload
         run: |
           set +e
-          echo diagnostic > "$RUNNER_TEMP/r2-test"
-          echo '=== copyto metadata default retries ==='
-          rclone copyto "$RUNNER_TEMP/r2-test" "r2:${R2_BUCKET}/flatpak/repo/diag-test" \
-            --metadata-set "cache-control=no-store" -v
+          mkdir -p "$RUNNER_TEMP/r2-meta-sig" "$RUNNER_TEMP/r2-meta-summary" "$RUNNER_TEMP/r2-refs"
+          echo sig-test > "$RUNNER_TEMP/r2-meta-sig/summary.sig"
+          echo summary-test > "$RUNNER_TEMP/r2-meta-summary/summary"
+          echo ref-test > "$RUNNER_TEMP/r2-refs/com.example.flatpakref"
+          echo '=== sig directory copy ==='
+          rclone copy "$RUNNER_TEMP/r2-meta-sig" "r2:${R2_BUCKET}/flatpak/repo/diag-meta" \
+            --header-upload "Cache-Control: no-store" -v
           echo "rc=$?"
-          echo '=== copy directory metadata default retries ==='
-          mkdir -p "$RUNNER_TEMP/r2-diag"
-          echo dir-test > "$RUNNER_TEMP/r2-diag/testfile"
-          rclone copy "$RUNNER_TEMP/r2-diag" "r2:${R2_BUCKET}/flatpak/repo/diag-dir" \
-            --fast-list --ignore-existing --metadata-set "cache-control=no-cache" -v
+          echo '=== summary directory copy ==='
+          rclone copy "$RUNNER_TEMP/r2-meta-summary" "r2:${R2_BUCKET}/flatpak/repo/diag-meta" \
+            --header-upload "Cache-Control: no-store" -v
           echo "rc=$?"
-          echo '=== list test objects ==='
-          rclone lsf "r2:${R2_BUCKET}/flatpak/repo" --max-depth 1
+          echo '=== refs directory copy ==='
+          rclone copy "$RUNNER_TEMP/r2-refs" "r2:${R2_BUCKET}/flatpak/diag-refs" \
+            --header-upload "Cache-Control: no-cache" -v
           echo "rc=$?"
+          echo '=== list ==='
+          rclone lsf "r2:${R2_BUCKET}/flatpak/repo/diag-meta"
+          rclone lsf "r2:${R2_BUCKET}/flatpak/diag-refs"
