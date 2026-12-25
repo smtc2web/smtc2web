@@ -67,7 +67,7 @@ in `src-tauri/`. No macOS media source.
   `pnpm codename "<name>"`. `build.rs` injects it as `SMTC2WEB_RELEASE_CODENAME`; frontend reads
   it at runtime via the `get_release_codename` command. Never write codenames into locale files
   (an older approach did and caused stale release builds). CI can override via env var.
-- Version `1.0.0+rc.3` is duplicated in `package.json`, `tauri.conf.json`, and
+- Version `1.0.0` is duplicated in `package.json`, `tauri.conf.json`, and
   `src-tauri/Cargo.toml` — update all three together. Tags containing `+` or `-` go to
   `beta.yml`; plain `vX.Y.Z` tags go to `release.yml`.
 - Linux tray clicks silently fail unless `tray-icon` 0.27 with the `ksni` feature stays aligned

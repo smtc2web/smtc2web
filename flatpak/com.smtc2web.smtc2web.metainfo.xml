@@ -37,9 +37,9 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.0.0+rc.3" date="2026-12-24">
+    <release version="1.0.0" date="2026-12-25">
       <description>
-        <p>Fixes toast overlap with window controls and allows installing the store default theme.</p>
+        <p>First stable release with signed Flatpak repository updates, refreshed dependencies, and release pipeline improvements.</p>
       </description>
     </release>
   </releases>
