@@ -27,18 +27,25 @@ jobs:
           set +e
           rclone version
           echo diagnostic > "$RUNNER_TEMP/r2-test"
-          printf 'header no-store: '
+          echo '=== header no-store ==='
           rclone copyto "$RUNNER_TEMP/r2-test" "r2:${R2_BUCKET}/flatpak/repo/.diag-header" \
-            --header-upload "Cache-Control: no-store" --retries 1 --low-level-retries 1 >/dev/null 2>&1
-          echo $?
-          printf 'metadata no-store: '
+            --header-upload "Cache-Control: no-store" --retries 1 --low-level-retries 1
+          echo "rc=$?"
+          echo '=== metadata no-store ==='
           rclone copyto "$RUNNER_TEMP/r2-test" "r2:${R2_BUCKET}/flatpak/repo/.diag-meta" \
-            --metadata-set "cache-control=no-store" --retries 1 --low-level-retries 1 >/dev/null 2>&1
-          echo $?
-          printf 'metadata summary.sig: '
+            --metadata-set "cache-control=no-store" --retries 1 --low-level-retries 1
+          echo "rc=$?"
+          echo '=== metadata summary.sig ==='
           rclone copyto "$RUNNER_TEMP/r2-test" "r2:${R2_BUCKET}/flatpak/repo/summary.sig" \
-            --metadata-set "cache-control=no-store" --retries 1 --low-level-retries 1 >/dev/null 2>&1
-          echo $?
-          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/.diag-header" >/dev/null 2>&1 || true
-          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/.diag-meta" >/dev/null 2>&1 || true
-          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/summary.sig" >/dev/null 2>&1 || true
+            --metadata-set "cache-control=no-store" --retries 1 --low-level-retries 1
+          echo "rc=$?"
+          echo '=== copy directory ==='
+          mkdir -p "$RUNNER_TEMP/r2-diag"
+          echo dir-test > "$RUNNER_TEMP/r2-diag/summary.sig"
+          rclone copy "$RUNNER_TEMP/r2-diag" "r2:${R2_BUCKET}/flatpak/repo/.diag-dir" \
+            --metadata-set "cache-control=no-store" --retries 1 --low-level-retries 1
+          echo "rc=$?"
+          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/.diag-header" || true
+          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/.diag-meta" || true
+          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/summary.sig" || true
+          rclone deletefile "r2:${R2_BUCKET}/flatpak/repo/.diag-dir/summary.sig" || true
