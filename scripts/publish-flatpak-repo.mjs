@@ -170,6 +170,9 @@ if (!repoInitialized) {
   }
   run('ostree', ['init', `--repo=${repoDir}`, '--mode=archive']);
 }
+// ostree init 不创建 remotes/mirrors 目录，flatpak build-update-repo 在生成增量时会读取 refs/remotes。
+mkdirSync(join(repoDir, 'refs', 'remotes'), { recursive: true });
+mkdirSync(join(repoDir, 'refs', 'mirrors'), { recursive: true });
 
 for (const arch of ['x86_64', 'aarch64']) {
   const importArgs = [
