@@ -138,8 +138,10 @@ if (!binary) {
 }
 
 const licensesDir = join(root, 'src-tauri', 'third-party-licenses');
-if (!existsSync(join(licensesDir, 'index.html'))) {
-  fail('Missing src-tauri/third-party-licenses/index.html; run `pnpm licenses:generate` first.');
+for (const file of ['index.html', 'npm.html', 'cargo.html']) {
+  if (!existsSync(join(licensesDir, file))) {
+    fail(`Missing src-tauri/third-party-licenses/${file}; run \`pnpm licenses:generate\` first.`);
+  }
 }
 
 const iconFiles = [

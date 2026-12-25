@@ -74,13 +74,15 @@ Windows 读取 SMTC，Linux 读取 MPRIS2，再通过本机 HTTP 服务交给 OB
    | Windows | `smtc2web_<版本>_x64-setup.exe`、`smtc2web_<版本>_arm64-setup.exe` |
    | Linux (Debian/Ubuntu) | `smtc2web_<版本>_amd64.deb`、`smtc2web_<版本>_arm64.deb` |
    | Linux (Fedora/RHEL) | `smtc2web-<版本>-1.x86_64.rpm`、`smtc2web-<版本>-1.aarch64.rpm` |
-   | Linux (Flatpak) | `smtc2web_<版本>_x86_64.flatpak`、`smtc2web_<版本>_aarch64.flatpak` |
+   | Linux (Flatpak) | `.flatpakref` 自动更新安装，或离线单文件包 `smtc2web_<版本>_x86_64.flatpak`、`smtc2web_<版本>_aarch64.flatpak` |
 
-   Flatpak 单文件包可通过以下命令安装：
+   Flatpak 推荐通过 `.flatpakref` 安装，之后由 Flatpak 或软件管理器自动更新：
 
    ```bash
-   flatpak install --user ./smtc2web_<版本>_x86_64.flatpak
+   flatpak install --user https://download.smtc2web.org/flatpak/com.smtc2web.smtc2web.flatpakref
    ```
+
+   Releases 中的单文件 `.flatpak` 适合离线安装，不包含自动更新来源，需要手动下载新版本。
 
 2. 启动 smtc2web。正常情况下托盘会出现图标，正在播放的媒体会被自动读取。
 3. OBS 中新建 **浏览器** 来源，URL 填：

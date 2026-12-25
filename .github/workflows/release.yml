@@ -17,11 +17,58 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  # 正式版标签、Flatpak 仓库和 latest.json 都是串行更新的共享状态。
+  group: stable-release
+  cancel-in-progress: false
+
 jobs:
-  publish-tauri:
+  prepare:
     # 手动触发仅用于重建 latest.json，不重复构建安装包。
-    # 预发布标签（含 + / - 后缀）一律交给 beta.yml，这里再次兜底排除。
-    # 跳过时 job 直接不运行，不会出现在运行记录里报红。
+    # 预发布标签（含 + / - 后缀）一律交给 beta.yml。
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      startsWith(github.ref_name, 'v') &&
+      !contains(github.ref_name, '+') &&
+      !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+
+      - name: setup mise
+        uses: jdx/mise-action@v5
+
+      - name: install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: install cargo-about (license list for bundle)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+
+      - name: install frontend dependencies
+        run: pnpm install
+
+      - name: verify release version and bundled license files
+        run: node scripts/verify-release.mjs "${{ github.ref_name }}"
+
+      - name: regenerate third-party license manifests
+        run: pnpm licenses:generate
+
+      - name: verify license manifests are up to date
+        run: |
+          git diff --exit-code --stat -- src-tauri/third-party-licenses || {
+            echo "::error::third-party-licenses/ is out of sync with current dependencies; run pnpm licenses:generate locally and commit the updated manifests"
+            exit 1
+          }
+
+  publish-tauri:
+    needs: prepare
     if: >-
       github.event_name == 'push' &&
       github.ref_type == 'tag' &&
@@ -30,6 +77,7 @@ jobs:
       !contains(github.ref_name, '-')
     permissions:
       contents: write
+      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -48,8 +96,6 @@ jobs:
           #   target: "loongarch64-unknown-linux-gnu"
 
     runs-on: ${{ matrix.platform }}
-    outputs:
-      build-target: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,9 +148,12 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "v__VERSION__"
-          releaseDraft: false
+          # 所有平台先写入 draft Release，待 Flatpak 仓库和 latest.json 都准备好后再统一发布。
+          releaseDraft: true
           prerelease: false
           releaseBody: "See Changelog from Blog: https://smtc2web.org/posts/v__VERSION__"
+          # 不用各矩阵任务生成的局部更新清单覆盖正式清单，统一由 finalize 生成。
+          uploadUpdaterJson: false
           args: --target ${{ matrix.target }}
 
       - name: build Flatpak bundle (ubuntu only)
@@ -116,16 +165,224 @@ jobs:
           sudo flatpak install -y --noninteractive flathub org.gnome.Platform//51 org.gnome.Sdk//51
           pnpm flatpak:build -- --target ${{ matrix.target }}
 
-      - name: upload Flatpak bundle (ubuntu only)
+      - name: upload Flatpak bundle to draft release (ubuntu only)
         if: runner.os == 'Linux'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "${{ github.ref_name }}" flatpak/output/*.flatpak --clobber
 
+      - name: upload Flatpak bundle artifact (ubuntu only)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-bundle-${{ matrix.target }}
+          path: flatpak/output/*.flatpak
+          retention-days: 1
+          if-no-files-found: error
+
+  publish-flatpak-repo:
+    needs: [prepare, publish-tauri]
+    if: >-
+      github.event_name == 'push' &&
+      needs.prepare.result == 'success' &&
+      needs.publish-tauri.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      # 需要读取 draft Release 中的资产清单，因此保留 contents write 权限。
+      contents: write
+      actions: read
+    env:
+      R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
+      R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://download.smtc2web.org' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: download Flatpak bundle artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: flatpak-bundle-*
+          path: flatpak-bundles
+          merge-multiple: true
+
+      - name: verify release assets before publishing Flatpak repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          mapfile -t assets < <(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          installers=(
+            "smtc2web_${VERSION}_x64-setup.exe"
+            "smtc2web_${VERSION}_arm64-setup.exe"
+            "smtc2web_${VERSION}_amd64.deb"
+            "smtc2web-${VERSION}-1.x86_64.rpm"
+            "smtc2web_${VERSION}_amd64.AppImage"
+            "smtc2web_${VERSION}_arm64.deb"
+            "smtc2web-${VERSION}-1.aarch64.rpm"
+            "smtc2web_${VERSION}_aarch64.AppImage"
+          )
+          flatpaks=(
+            "smtc2web_${VERSION}_x86_64.flatpak"
+            "smtc2web_${VERSION}_aarch64.flatpak"
+          )
+          missing=()
+          for installer in "${installers[@]}"; do
+            for name in "$installer" "${installer}.sig"; do
+              if ! printf '%s\n' "${assets[@]}" | grep -Fxq "$name"; then
+                missing+=("$name")
+              fi
+            done
+          done
+          for bundle in "${flatpaks[@]}"; do
+            if ! printf '%s\n' "${assets[@]}" | grep -Fxq "$bundle"; then
+              missing+=("$bundle")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Draft release is missing required assets: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: install Flatpak repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak ostree rclone gnupg
+
+      - name: validate R2 credentials
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          for name in R2_BUCKET CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required release configuration: $name"
+              exit 1
+            fi
+          done
+          for name in R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required R2 S3 credential: $name"
+              exit 1
+            fi
+          done
+
+      - name: import Flatpak repository signing key
+        env:
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FLATPAK_GPG_PRIVATE_KEY" ]; then
+            echo "::error::Missing FLATPAK_GPG_PRIVATE_KEY secret"
+            exit 1
+          fi
+          HOMEDIR="$RUNNER_TEMP/flatpak-gnupg"
+          rm -rf "$HOMEDIR"
+          mkdir -m 700 "$HOMEDIR"
+          export GNUPGHOME="$HOMEDIR"
+          printf '%s' "$FLATPAK_GPG_PRIVATE_KEY" | base64 --decode | gpg --batch --import
+          KEY_ID="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          if [ -z "$KEY_ID" ]; then
+            echo "::error::No signing key found in FLATPAK_GPG_PRIVATE_KEY"
+            exit 1
+          fi
+          gpg --batch --export "$KEY_ID" > "$RUNNER_TEMP/flatpak-repo-public.gpg"
+          echo "FLATPAK_GPG_HOMEDIR=$HOMEDIR" >> "$GITHUB_ENV"
+          echo "FLATPAK_GPG_KEY_ID=$KEY_ID" >> "$GITHUB_ENV"
+
+      - name: restore Flatpak repository from R2
+        run: |
+          set -euo pipefail
+          REPO_DIR="$RUNNER_TEMP/flatpak-repo"
+          rm -rf "$REPO_DIR"
+          mkdir -p "$REPO_DIR"
+          status=0
+          rclone lsf "r2:${R2_BUCKET}/flatpak/repo/summary" >/dev/null 2>&1 || status=$?
+          if [ "$status" -eq 0 ]; then
+            rclone copy "r2:${R2_BUCKET}/flatpak/repo" "$REPO_DIR" --fast-list
+          elif [ "$status" -eq 3 ] || [ "$status" -eq 4 ]; then
+            echo "No existing Flatpak repository found; starting from an empty repository."
+          else
+            echo "::error::Failed to read the Flatpak repository from R2 (rclone exit code $status)"
+            exit "$status"
+          fi
+
+      - name: import bundles and update signed Flatpak repository
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          R2_URL="${R2_PUBLIC_URL%/}"
+          node scripts/publish-flatpak-repo.mjs \
+            --repo "$RUNNER_TEMP/flatpak-repo" \
+            --bundle "flatpak-bundles/smtc2web_${VERSION}_x86_64.flatpak" \
+            --bundle "flatpak-bundles/smtc2web_${VERSION}_aarch64.flatpak" \
+            --version "$VERSION" \
+            --repo-url "${R2_URL}/flatpak/repo/" \
+            --gpg-key-id "$FLATPAK_GPG_KEY_ID" \
+            --gpg-homedir "$FLATPAK_GPG_HOMEDIR" \
+            --public-key-file "$RUNNER_TEMP/flatpak-repo-public.gpg" \
+            --output-dir "$RUNNER_TEMP/flatpak-remote"
+
+      - name: verify signed Flatpak repository
+        run: |
+          set -euo pipefail
+          VERIFY_DIR="$RUNNER_TEMP/flatpak-verify"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          export FLATPAK_USER_DIR="$VERIFY_DIR"
+          flatpak remote-add --user --if-not-exists \
+            --gpg-import="$RUNNER_TEMP/flatpak-repo-public.gpg" \
+            smtc2web-verify "file://$RUNNER_TEMP/flatpak-repo"
+          refs="$(flatpak remote-ls --user smtc2web-verify --arch='*' --columns=ref)"
+          for arch in x86_64 aarch64; do
+            if ! grep -Fxq "app/com.smtc2web.smtc2web/${arch}/stable" <<< "$refs"; then
+              echo "::error::Signed Flatpak repository is missing the ${arch} stable ref"
+              exit 1
+            fi
+          done
+
+      - name: upload Flatpak repository metadata and objects to R2
+        run: |
+          set -euo pipefail
+          REPO_DIR="$RUNNER_TEMP/flatpak-repo"
+          OUT_DIR="$RUNNER_TEMP/flatpak-remote"
+          REMOTE="r2:${R2_BUCKET}/flatpak/repo"
+
+          # 不可变对象先上传，旧 summary 仍指向旧版本；对象使用长缓存。
+          rclone copy "$REPO_DIR/objects" "$REMOTE/objects" \
+            --fast-list --ignore-existing \
+            --header-upload "Cache-Control: public, max-age=31536000, immutable"
+          # refs、appstream、增量索引等辅助文件在 summary 之前更新。
+          rclone copy "$REPO_DIR" "$REMOTE" \
+            --fast-list \
+            --exclude "/objects/**" --exclude "/summary" --exclude "/summary.sig" --exclude "/.lock" \
+            --header-upload "Cache-Control: no-cache"
+          # summary 是客户端的原子入口，最后上传签名和 summary。
+          rclone copyto "$REPO_DIR/summary.sig" "$REMOTE/summary.sig" \
+            --header-upload "Cache-Control: no-store"
+          rclone copyto "$REPO_DIR/summary" "$REMOTE/summary" \
+            --header-upload "Cache-Control: no-store"
+          rclone copyto "$OUT_DIR/com.smtc2web.smtc2web.flatpakref" "r2:${R2_BUCKET}/flatpak/com.smtc2web.smtc2web.flatpakref" \
+            --header-upload "Cache-Control: no-cache"
+          rclone copyto "$OUT_DIR/com.smtc2web.smtc2web.flatpakrepo" "r2:${R2_BUCKET}/flatpak/com.smtc2web.smtc2web.flatpakrepo" \
+            --header-upload "Cache-Control: no-cache"
+
   finalize:
-    needs: [publish-tauri]
-    # 正常发布要求构建成功；手动触发时 publish-tauri 被跳过，直接重建清单。
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.publish-tauri.result == 'success') }}
+    needs: [prepare, publish-tauri, publish-flatpak-repo]
+    # 正常发布要求准备、构建和 Flatpak 仓库全部成功；手动触发时只重建清单。
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'workflow_dispatch' ||
+       (needs.prepare.result == 'success' &&
+        needs.publish-tauri.result == 'success' &&
+        needs.publish-flatpak-repo.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -135,8 +392,9 @@ jobs:
       - name: Generate and upload merged latest.json
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          TAG="${REPAIR_TAG:-$GITHUB_REF_NAME}"
+          set -euo pipefail
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Invalid release tag: $TAG"
             exit 1
@@ -145,9 +403,9 @@ jobs:
 
           if [ -n "$REPAIR_TAG" ]; then
             # 修复清单时只需要签名文件，避免重复下载数百 MB 安装包。
-            gh release download "$TAG" --repo "${{ github.repository }}" -D ./release-assets --clobber --pattern '*.sig'
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D ./release-assets --clobber --pattern '*.sig'
           else
-            gh release download "$TAG" --repo "${{ github.repository }}" -D ./release-assets --clobber
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D ./release-assets --clobber
           fi
 
           node -e "
@@ -155,6 +413,7 @@ jobs:
           const tag = '$TAG';
           const version = '$VERSION';
           const repo = '${{ github.repository }}';
+          const strict = '${{ github.event_name }}' !== 'workflow_dispatch';
 
           const manifest = {
             version,
@@ -176,42 +435,54 @@ jobs:
 
           const missing = [];
           for (const entry of entries) {
+            if (strict && !fs.existsSync('./release-assets/' + entry.installer)) {
+              missing.push(entry.installer);
+            }
             const sigPath = './release-assets/' + entry.installer + '.sig';
-            if (!fs.existsSync(sigPath)) { missing.push(entry.installer); continue; }
+            if (!fs.existsSync(sigPath)) { missing.push(entry.installer + '.sig'); continue; }
             const signature = fs.readFileSync(sigPath, 'utf-8').trim();
-            if (!signature) { missing.push(entry.installer + ' (空签名)'); continue; }
+            if (!signature) { missing.push(entry.installer + '.sig (empty)'); continue; }
             const url = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + entry.installer;
             for (const key of entry.keys) {
               manifest.platforms[key] = { signature, url };
             }
           }
 
-          // 没有任何平台时绝不上传：空清单会被更新器当成「无可用更新」，
-          // 且以 --clobber 覆盖掉已有的可用清单，导致全体用户再也收不到更新。
-          if (Object.keys(manifest.platforms).length === 0) {
-            console.error('::error::No platform entries could be generated from signature files; refusing to overwrite latest.json');
-            console.error('Missing signature files: ' + (missing.join(', ') || '(none)'));
+          if (strict) {
+            for (const arch of ['x86_64', 'aarch64']) {
+              const bundle = 'smtc2web_' + version + '_' + arch + '.flatpak';
+              if (!fs.existsSync('./release-assets/' + bundle)) missing.push(bundle);
+            }
+          }
+
+          // 正式版要求所有安装包及其签名齐全，避免把不完整的版本推送给用户。
+          if (missing.length > 0) {
+            console.error('::error::Release assets are incomplete; refusing to overwrite latest.json');
+            console.error('Missing assets: ' + missing.join(', '));
             process.exit(1);
           }
-          if (missing.length > 0) {
-            // 允许部分平台缺失（例如某个架构构建失败），但要在日志里明确可见。
-            console.warn('::warning::The following installers are missing signatures and were skipped: ' + missing.join(', '));
+          const expectedPlatformCount = entries.reduce((count, entry) => count + entry.keys.length, 0);
+          if (Object.keys(manifest.platforms).length !== expectedPlatformCount) {
+            console.error('::error::Expected ' + expectedPlatformCount + ' updater platform entries, got ' + Object.keys(manifest.platforms).length);
+            process.exit(1);
           }
 
           fs.writeFileSync('./release-assets/latest.json', JSON.stringify(manifest, null, 2));
           console.log('Generated latest.json with platform entries: ' + Object.keys(manifest.platforms).join(', '));
           "
 
-          gh release upload "$TAG" --repo "${{ github.repository }}" ./release-assets/latest.json --clobber
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" ./release-assets/latest.json --clobber
 
       - name: Upload release assets to Cloudflare R2
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://download.smtc2web.org' }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          R2_URL="${{ vars.R2_PUBLIC_URL || 'https://download.smtc2web.org' }}"
-          TAG="${REPAIR_TAG:-$GITHUB_REF_NAME}"
+          set -euo pipefail
+          R2_URL="${R2_PUBLIC_URL%/}"
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Invalid release tag: $TAG"
             exit 1
@@ -233,10 +504,21 @@ jobs:
           fs.writeFileSync(path, JSON.stringify(manifest, null, 2));
           "
 
+          upload_object() {
+            local file="$1"
+            local key="$2"
+            local content_type="$3"
+            # 固定版本，避免在持有 Cloudflare 凭据的发布任务中执行未固定的 latest 包。
+            npx --yes wrangler@4.153.0 r2 object put "$R2_BUCKET/$key" --file="$file" --content-type="$content_type" --remote
+          }
+
           for f in ./release-assets/*; do
             name="$(basename "$f")"
             # 手动修复清单时只更新 latest.json，安装包已经存在于 R2。
             if [ -n "$REPAIR_TAG" ] && [ "$name" != "latest.json" ]; then
+              continue
+            fi
+            if [ "$name" = "latest.json" ]; then
               continue
             fi
             case "$name" in
@@ -244,11 +526,14 @@ jobs:
               *.sig) ct="text/plain" ;;
               *) ct="application/octet-stream" ;;
             esac
-            if [ "$name" = "latest.json" ]; then
-              key="$name"
-            else
-              key="$TAG/$name"
-            fi
-            # 固定版本，避免在持有 Cloudflare 凭据的发布任务中执行未固定的 latest 包。
-            npx --yes wrangler@4.153.0 r2 object put "$R2_BUCKET/$key" --file="$f" --content-type="$ct" --remote
+            upload_object "$f" "$TAG/$name" "$ct"
           done
+
+          # 版本目录中的资产都上传完毕后再切换根目录清单。
+          upload_object ./release-assets/latest.json latest.json application/json
+
+      - name: Publish draft GitHub Release
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false --latest

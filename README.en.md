@@ -75,13 +75,15 @@ the UI speaks 11 languages.
    | Windows | `smtc2web_<version>_x64-setup.exe`, `smtc2web_<version>_arm64-setup.exe` |
    | Linux (Debian/Ubuntu) | `smtc2web_<version>_amd64.deb`, `smtc2web_<version>_arm64.deb` |
    | Linux (Fedora/RHEL) | `smtc2web-<version>-1.x86_64.rpm`, `smtc2web-<version>-1.aarch64.rpm` |
-   | Linux (Flatpak) | `smtc2web_<version>_x86_64.flatpak`, `smtc2web_<version>_aarch64.flatpak` |
+   | Linux (Flatpak) | `.flatpakref` with automatic updates, or offline bundles `smtc2web_<version>_x86_64.flatpak`, `smtc2web_<version>_aarch64.flatpak` |
 
-   Install the single-file Flatpak bundle with:
+   For Flatpak, install from the `.flatpakref` so Flatpak or your software manager can apply updates automatically:
 
    ```bash
-   flatpak install --user ./smtc2web_<version>_x86_64.flatpak
+   flatpak install --user https://download.smtc2web.org/flatpak/com.smtc2web.smtc2web.flatpakref
    ```
+
+   The single-file `.flatpak` bundles on Releases are intended for offline installation. They have no update origin and must be replaced manually.
 
 2. Launch smtc2web. A tray icon appears and currently playing media is picked up automatically.
 3. In OBS, add a **Browser** source and set the URL to:
