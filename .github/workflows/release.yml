@@ -479,12 +479,23 @@ jobs:
 
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" ./release-assets/latest.json --clobber
 
+      - name: install rclone for R2 upload
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rclone
+
       - name: Upload release assets to Cloudflare R2
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
           R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://download.smtc2web.org' }}
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
@@ -494,10 +505,12 @@ jobs:
             exit 1
           fi
 
-          if [ -z "$R2_BUCKET" ]; then
-            echo "::error::R2_BUCKET is empty, set repository variable or secret R2_BUCKET"
-            exit 1
-          fi
+          for name in R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required release configuration: $name"
+              exit 1
+            fi
+          done
 
           node -e "
           const fs = require('fs');
@@ -510,33 +523,19 @@ jobs:
           fs.writeFileSync(path, JSON.stringify(manifest, null, 2));
           "
 
-          upload_object() {
-            local file="$1"
-            local key="$2"
-            local content_type="$3"
-            # 固定版本，避免在持有 Cloudflare 凭据的发布任务中执行未固定的 latest 包。
-            npx --yes wrangler@4.153.0 r2 object put "$R2_BUCKET/$key" --file="$file" --content-type="$content_type" --remote
-          }
-
-          for f in ./release-assets/*; do
-            name="$(basename "$f")"
-            # 手动修复清单时只更新 latest.json，安装包已经存在于 R2。
-            if [ -n "$REPAIR_TAG" ] && [ "$name" != "latest.json" ]; then
-              continue
-            fi
-            if [ "$name" = "latest.json" ]; then
-              continue
-            fi
-            case "$name" in
-              *.json) ct="application/json" ;;
-              *.sig) ct="text/plain" ;;
-              *) ct="application/octet-stream" ;;
-            esac
-            upload_object "$f" "$TAG/$name" "$ct"
-          done
+          if [ -z "$REPAIR_TAG" ]; then
+            rclone copy ./release-assets "r2:${R2_BUCKET}/${TAG}" \
+              --fast-list --exclude "/latest.json" \
+              --header-upload "Cache-Control: public, max-age=31536000, immutable"
+          fi
 
           # 版本目录中的资产都上传完毕后再切换根目录清单。
-          upload_object ./release-assets/latest.json latest.json application/json
+          LATEST_DIR="$RUNNER_TEMP/latest-json"
+          rm -rf "$LATEST_DIR"
+          mkdir -p "$LATEST_DIR"
+          cp ./release-assets/latest.json "$LATEST_DIR/latest.json"
+          rclone copy "$LATEST_DIR" "r2:${R2_BUCKET}" \
+            --header-upload "Cache-Control: no-store"
 
       - name: Publish draft GitHub Release
         if: github.event_name != 'workflow_dispatch'
