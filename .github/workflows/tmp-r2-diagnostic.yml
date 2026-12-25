@@ -6,7 +6,7 @@ on:
 permissions: {}
 
 jobs:
-  diagnostic:
+  cleanup:
     runs-on: ubuntu-latest
     env:
       R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
@@ -22,25 +22,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y rclone
 
-      - name: test directory copy with header upload
+      - name: remove diagnostic objects
         run: |
           set +e
-          mkdir -p "$RUNNER_TEMP/r2-meta-sig" "$RUNNER_TEMP/r2-meta-summary" "$RUNNER_TEMP/r2-refs"
-          echo sig-test > "$RUNNER_TEMP/r2-meta-sig/summary.sig"
-          echo summary-test > "$RUNNER_TEMP/r2-meta-summary/summary"
-          echo ref-test > "$RUNNER_TEMP/r2-refs/com.example.flatpakref"
-          echo '=== sig directory copy ==='
-          rclone copy "$RUNNER_TEMP/r2-meta-sig" "r2:${R2_BUCKET}/flatpak/repo/diag-meta" \
-            --header-upload "Cache-Control: no-store" -v
-          echo "rc=$?"
-          echo '=== summary directory copy ==='
-          rclone copy "$RUNNER_TEMP/r2-meta-summary" "r2:${R2_BUCKET}/flatpak/repo/diag-meta" \
-            --header-upload "Cache-Control: no-store" -v
-          echo "rc=$?"
-          echo '=== refs directory copy ==='
-          rclone copy "$RUNNER_TEMP/r2-refs" "r2:${R2_BUCKET}/flatpak/diag-refs" \
-            --header-upload "Cache-Control: no-cache" -v
-          echo "rc=$?"
-          echo '=== list ==='
-          rclone lsf "r2:${R2_BUCKET}/flatpak/repo/diag-meta"
-          rclone lsf "r2:${R2_BUCKET}/flatpak/diag-refs"
+          for prefix in \
+            flatpak/repo/diag-meta \
+            flatpak/repo/diag-dir \
+            flatpak/diag-refs; do
+            rclone purge "r2:${R2_BUCKET}/${prefix}" -v
+          done
+          for key in \
+            flatpak/repo/diag-test \
+            flatpak/repo/summary.sig \
+            flatpak/repo/.diag-header \
+            flatpak/repo/.diag-meta \
+            flatpak/repo/.diag-wrangler; do
+            rclone deletefile "r2:${R2_BUCKET}/${key}" -v
+          done
+          rclone lsf "r2:${R2_BUCKET}/flatpak/repo" --max-depth 1

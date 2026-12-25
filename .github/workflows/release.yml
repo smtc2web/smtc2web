@@ -355,25 +355,30 @@ jobs:
           OUT_DIR="$RUNNER_TEMP/flatpak-remote"
           REMOTE="r2:${R2_BUCKET}/flatpak/repo"
 
-          # S3 后端需通过 metadata 设置 Cache-Control；--header-upload 会被 R2 拒绝。
           # 不可变对象先上传，旧 summary 仍指向旧版本；对象使用长缓存。
+          # 注意：rclone copyto 向 R2 上传单文件会返回 403，统一使用目录 copy。
           rclone copy "$REPO_DIR/objects" "$REMOTE/objects" \
             --fast-list --ignore-existing \
-            --metadata-set "cache-control=public, max-age=31536000, immutable"
+            --header-upload "Cache-Control: public, max-age=31536000, immutable"
           # refs、appstream、增量索引等辅助文件在 summary 之前更新。
           rclone copy "$REPO_DIR" "$REMOTE" \
             --fast-list \
             --exclude "/objects/**" --exclude "/summary" --exclude "/summary.sig" --exclude "/.lock" \
-            --metadata-set "cache-control=no-cache"
-          # summary 是客户端的原子入口，最后上传签名和 summary。
-          rclone copyto "$REPO_DIR/summary.sig" "$REMOTE/summary.sig" \
-            --metadata-set "cache-control=no-store"
-          rclone copyto "$REPO_DIR/summary" "$REMOTE/summary" \
-            --metadata-set "cache-control=no-store"
-          rclone copyto "$OUT_DIR/com.smtc2web.smtc2web.flatpakref" "r2:${R2_BUCKET}/flatpak/com.smtc2web.smtc2web.flatpakref" \
-            --metadata-set "cache-control=no-cache"
-          rclone copyto "$OUT_DIR/com.smtc2web.smtc2web.flatpakrepo" "r2:${R2_BUCKET}/flatpak/com.smtc2web.smtc2web.flatpakrepo" \
-            --metadata-set "cache-control=no-cache"
+            --header-upload "Cache-Control: no-cache"
+
+          # 单文件通过临时目录上传；summary 是客户端的原子入口，签名最后上传。
+          META_DIR="$RUNNER_TEMP/flatpak-meta"
+          rm -rf "$META_DIR"
+          mkdir -p "$META_DIR/sig" "$META_DIR/summary" "$META_DIR/refs"
+          cp "$REPO_DIR/summary.sig" "$META_DIR/sig/summary.sig"
+          cp "$REPO_DIR/summary" "$META_DIR/summary/summary"
+          cp "$OUT_DIR/com.smtc2web.smtc2web.flatpakref" "$OUT_DIR/com.smtc2web.smtc2web.flatpakrepo" "$META_DIR/refs/"
+          rclone copy "$META_DIR/sig" "$REMOTE" \
+            --header-upload "Cache-Control: no-store"
+          rclone copy "$META_DIR/summary" "$REMOTE" \
+            --header-upload "Cache-Control: no-store"
+          rclone copy "$META_DIR/refs" "r2:${R2_BUCKET}/flatpak" \
+            --header-upload "Cache-Control: no-cache"
 
   finalize:
     needs: [prepare, publish-tauri, publish-flatpak-repo]
