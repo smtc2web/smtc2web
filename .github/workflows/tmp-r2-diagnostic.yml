@@ -24,7 +24,7 @@ jobs:
 
       - name: test cache-control upload modes
         run: |
-          set -u
+          set +e
           rclone version
           echo diagnostic > "$RUNNER_TEMP/r2-test"
           printf 'header no-store: '
