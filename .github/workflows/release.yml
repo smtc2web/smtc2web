@@ -355,24 +355,25 @@ jobs:
           OUT_DIR="$RUNNER_TEMP/flatpak-remote"
           REMOTE="r2:${R2_BUCKET}/flatpak/repo"
 
+          # S3 后端需通过 metadata 设置 Cache-Control；--header-upload 会被 R2 拒绝。
           # 不可变对象先上传，旧 summary 仍指向旧版本；对象使用长缓存。
           rclone copy "$REPO_DIR/objects" "$REMOTE/objects" \
             --fast-list --ignore-existing \
-            --header-upload "Cache-Control: public, max-age=31536000, immutable"
+            --metadata-set "cache-control=public, max-age=31536000, immutable"
           # refs、appstream、增量索引等辅助文件在 summary 之前更新。
           rclone copy "$REPO_DIR" "$REMOTE" \
             --fast-list \
             --exclude "/objects/**" --exclude "/summary" --exclude "/summary.sig" --exclude "/.lock" \
-            --header-upload "Cache-Control: no-cache"
+            --metadata-set "cache-control=no-cache"
           # summary 是客户端的原子入口，最后上传签名和 summary。
           rclone copyto "$REPO_DIR/summary.sig" "$REMOTE/summary.sig" \
-            --header-upload "Cache-Control: no-store"
+            --metadata-set "cache-control=no-store"
           rclone copyto "$REPO_DIR/summary" "$REMOTE/summary" \
-            --header-upload "Cache-Control: no-store"
+            --metadata-set "cache-control=no-store"
           rclone copyto "$OUT_DIR/com.smtc2web.smtc2web.flatpakref" "r2:${R2_BUCKET}/flatpak/com.smtc2web.smtc2web.flatpakref" \
-            --header-upload "Cache-Control: no-cache"
+            --metadata-set "cache-control=no-cache"
           rclone copyto "$OUT_DIR/com.smtc2web.smtc2web.flatpakrepo" "r2:${R2_BUCKET}/flatpak/com.smtc2web.smtc2web.flatpakrepo" \
-            --header-upload "Cache-Control: no-cache"
+            --metadata-set "cache-control=no-cache"
 
   finalize:
     needs: [prepare, publish-tauri, publish-flatpak-repo]
