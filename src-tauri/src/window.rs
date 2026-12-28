@@ -488,6 +488,25 @@ mod webkit_cleanup_tests {
     }
 }
 
+/// 主窗口的 AppHandle，Tauri 启动时登记。
+///
+/// 供非 Tauri 上下文（Web 服务器的 `/__focus` 端点）显示主窗口：
+/// 第二个实例启动时通过 Web 服务器通知运行中的实例唤起窗口。
+static MAIN_APP_HANDLE: std::sync::LazyLock<Mutex<Option<tauri::AppHandle<tauri::Wry>>>> =
+    std::sync::LazyLock::new(|| Mutex::new(None));
+
+/// 登记 AppHandle，供 `/__focus` 端点唤起主窗口。
+pub(crate) fn set_main_app_handle(handle: &tauri::AppHandle<tauri::Wry>) {
+    if let Ok(mut slot) = MAIN_APP_HANDLE.lock() {
+        *slot = Some(handle.clone());
+    }
+}
+
+/// 取已登记的 AppHandle 副本；None 表示 Tauri 尚未启动完成。
+pub(crate) fn main_app_handle() -> Option<tauri::AppHandle<tauri::Wry>> {
+    MAIN_APP_HANDLE.lock().ok().and_then(|slot| slot.clone())
+}
+
 /// 显示主窗口；若轻量模式下窗口已被销毁，则按 tauri.conf 配置重建。
 pub fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     // Linux：显示或重建窗口会重新拉起 WebKit 辅助进程；先取消尚未执行的

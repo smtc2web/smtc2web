@@ -183,6 +183,10 @@ pub fn run() {
         .setup(move |app| {
             app.manage(crate::updater::PendingUpdate::default());
 
+            // 登记 AppHandle：第二个实例启动时通过 Web 服务器的 /__focus 端点
+            // 请求显示主窗口（见 single_instance 与 web_server）。
+            crate::window::set_main_app_handle(app.handle());
+
             {
                 let app_state = APP_STATE.lock().unwrap();
                 let config_guard = app_state.config.lock().unwrap();

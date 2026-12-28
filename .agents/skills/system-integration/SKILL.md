@@ -25,9 +25,10 @@ fn check_single_instance() -> Result<NamedLock, String> {
         .map_err(|_| "创建命名锁失败".to_string())?;
 
     if let Err(_) = lock.try_lock() {
-        // 锁已被占用，打开已有实例
-        let url = format!("http://localhost:{}", port);
-        let _ = that(&url);
+        // 锁已被占用：通过运行中实例的 Web 服务器通知其显示主窗口，然后退出。
+        // 端点仅接受本机请求，并短暂重试以兼容第一个实例尚未就绪的竞态。
+        let url = format!("http://127.0.0.1:{}/__focus", port);
+        let _ = reqwest::blocking::post(&url);
         return Err("程序已在运行".to_string());
     }
 

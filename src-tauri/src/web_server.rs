@@ -1,8 +1,9 @@
 //! 面向浏览器/OBS 的 Web 服务器。
 //!
 //! 负责 `/api/now` 媒体状态接口（带序列化缓存）、`/api/now/stream` 媒体状态
-//! SSE 推送、`/__reload` 热重载 SSE 通道，以及主题静态文件托管。服务器的
-//! 生命周期由 [`crate::AppState`] 持有，保存配置时可整体重载。
+//! SSE 推送、`/__reload` 热重载 SSE 通道、`/__focus` 单实例唤起端点，以及
+//! 主题静态文件托管。服务器的生命周期由 [`crate::AppState`] 持有，保存配置
+//! 时可整体重载。
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -210,6 +211,38 @@ fn handle_now_stream(s: Shared) -> warp::reply::Response {
     response
 }
 
+/// `/__focus`：第二个实例启动时调用，唤起运行中实例的主窗口。
+///
+/// 仅接受本机请求（回环地址或服务器自身绑定的地址），避免局域网远端
+/// 任意弹出窗口。
+fn handle_focus(remote: Option<SocketAddr>) -> warp::reply::Response {
+    let allowed = remote.is_some_and(|addr| {
+        addr.ip().is_loopback()
+            || APP_STATE
+                .lock()
+                .ok()
+                .and_then(|state| state.server_address)
+                .is_some_and(|bound| bound == addr.ip())
+    });
+
+    if !allowed {
+        log_warn!("/__focus rejected: request from non-local address");
+        return warp::reply::with_status("forbidden", warp::http::StatusCode::FORBIDDEN)
+            .into_response();
+    }
+
+    match crate::window::main_app_handle() {
+        Some(handle) => {
+            log_info!("Second instance requested focus; showing main window");
+            crate::window::show_main_window(&handle);
+        }
+        // 测试环境或 Tauri 尚未完成启动：返回成功但不唤起窗口。
+        None => log_warn!("/__focus: app handle not registered yet"),
+    }
+
+    warp::reply::with_status("ok", warp::http::StatusCode::OK).into_response()
+}
+
 /// 根据主题名得到服务器使用的磁盘路径（spotify 表示使用内嵌主题）。
 fn theme_server_path(theme_name: &str) -> PathBuf {
     if theme_name.is_empty() || theme_name == "spotify" {
@@ -257,6 +290,12 @@ pub async fn start_server(
         warp::sse::reply(warp::sse::keep_alive().stream(stream))
     });
 
+    // 第二个实例通过该端点唤起运行实例的主窗口（仅本机请求生效）。
+    let focus = warp::path("__focus")
+        .and(warp::post())
+        .and(warp::filters::addr::remote())
+        .map(handle_focus);
+
     let theme_files = warp::path("theme")
         .and(warp::get())
         .and(warp::path::tail())
@@ -269,6 +308,7 @@ pub async fn start_server(
     let routes = now_stream
         .or(api)
         .or(reload)
+        .or(focus)
         .or(theme_files)
         .or(static_files);
     let addr = SocketAddr::new(address, port);
@@ -533,6 +573,40 @@ mod tests {
             assert_eq!(song["title"], "新歌");
 
             drop(response);
+            handle.abort();
+        });
+    }
+
+    /// `/__focus` 接受本机请求：即使 AppHandle 未登记（测试环境），
+    /// 也应返回成功且不 panic。
+    #[test]
+    fn focus_endpoint_accepts_local_requests() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let state: Shared = Arc::new(RwLock::new(Song::default()));
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+
+        runtime.block_on(async {
+            let (_tx, handle) = start_server(
+                state,
+                IpAddr::from([127, 0, 0, 1]),
+                port,
+                String::new(),
+            )
+            .await
+            .expect("服务器应能绑定到空闲端口");
+
+            let client = reqwest::Client::new();
+            let response = client
+                .post(format!("http://127.0.0.1:{port}/__focus"))
+                .send()
+                .await
+                .unwrap();
+            assert!(response.status().is_success());
+
             handle.abort();
         });
     }
