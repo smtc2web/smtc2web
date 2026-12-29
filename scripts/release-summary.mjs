@@ -72,23 +72,34 @@ function parseDigest(asset) {
   return digest.startsWith('sha256:') ? digest.slice('sha256:'.length) : '';
 }
 
+function shieldsBadgeUrl(label, message, color) {
+  return `https://img.shields.io/badge/${encodeURIComponent(label)}-${encodeURIComponent(message)}-${color}?logo=virustotal`;
+}
+
+function virustotalBadge(message, color, link) {
+  const badge = `![VirusTotal](${shieldsBadgeUrl('VirusTotal', message, color)})`;
+  return link ? `[${badge}](${link})` : badge;
+}
+
 function virustotalCell(asset) {
   const result = vtResults[asset.name];
   const sha256 = result?.sha256 || parseDigest(asset);
   const fallbackLink = sha256
     ? `https://www.virustotal.com/gui/file/${sha256}/detection`
     : 'https://www.virustotal.com/';
-  if (!result) return `[未查询](${fallbackLink})`;
+  if (!result) return virustotalBadge('未查询', 'lightgrey', fallbackLink);
   if (result.status === 'clean' || result.status === 'detected') {
-    const flagged = Number(result.malicious || 0) + Number(result.suspicious || 0);
+    const malicious = Number(result.malicious || 0);
+    const suspicious = Number(result.suspicious || 0);
+    const flagged = malicious + suspicious;
     const total = Number(result.total || 0);
-    const prefix = flagged > 0 ? '⚠️ ' : '';
-    return `[${prefix}${flagged}/${total}](${result.link || fallbackLink})`;
+    const color = malicious > 0 ? 'red' : suspicious > 0 ? 'yellow' : 'brightgreen';
+    return virustotalBadge(`${flagged}/${total}`, color, result.link || fallbackLink);
   }
-  if (result.status === 'skipped') return `[未配置](${fallbackLink})`;
-  if (result.status === 'pending') return `[等待分析](${fallbackLink})`;
-  if (result.status === 'error') return `[查询失败](${fallbackLink})`;
-  return `[未知](${fallbackLink})`;
+  if (result.status === 'skipped') return virustotalBadge('未配置', 'lightgrey', fallbackLink);
+  if (result.status === 'pending') return virustotalBadge('等待分析', 'blue', fallbackLink);
+  if (result.status === 'error') return virustotalBadge('查询失败', 'orange', fallbackLink);
+  return virustotalBadge('未知', 'lightgrey', fallbackLink);
 }
 
 const rows = [...assets].sort(
@@ -105,11 +116,17 @@ const flaggedFiles = scannedRows.filter((asset) => {
   return Number(result.malicious || 0) + Number(result.suspicious || 0) > 0;
 }).length;
 
-let vtSummary = '-';
-if (scannedRows.length > 0) {
-  vtSummary = flaggedFiles > 0 ? `⚠️ ${flaggedFiles} 个文件有检出` : '✅ 全部未检出';
-  const unscannedCount = rows.length - scannedRows.length;
-  if (unscannedCount > 0) vtSummary += `（${unscannedCount} 个未扫描）`;
+const releaseUrl = `https://github.com/${owner}/${repoName}/releases/tag/${encodeURIComponent(tag)}`;
+const unscannedCount = rows.length - scannedRows.length;
+let vtSummary;
+if (scannedRows.length === 0) {
+  vtSummary = virustotalBadge('未查询', 'lightgrey', releaseUrl);
+} else if (flaggedFiles > 0) {
+  const suffix = unscannedCount > 0 ? `（${unscannedCount} 个未扫描）` : '';
+  vtSummary = virustotalBadge(`${flaggedFiles} 个文件有检出${suffix}`, 'red', releaseUrl);
+} else {
+  const suffix = unscannedCount > 0 ? `（${unscannedCount} 个未扫描）` : '';
+  vtSummary = virustotalBadge(`全部未检出${suffix}`, unscannedCount > 0 ? 'yellow' : 'brightgreen', releaseUrl);
 }
 
 const lines = [
