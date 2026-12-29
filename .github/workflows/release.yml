@@ -395,6 +395,8 @@ jobs:
     env:
       REPAIR_TAG: ${{ inputs.tag }}
     steps:
+      - uses: actions/checkout@v7
+
       - name: Generate and upload merged latest.json
         env:
           GH_TOKEN: ${{ github.token }}
@@ -542,3 +544,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false --latest
+
+      - name: Collect release asset metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/release-assets.json"
+
+      # 需要仓库 Secrets 中的 VIRUSTOTAL_API_KEY；未配置时跳过扫描并在表格中标记为未配置。
+      - name: Scan release assets with VirusTotal
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          RELEASE_ASSETS_JSON: ${{ runner.temp }}/release-assets.json
+          VIRUSTOTAL_RESULTS_JSON: ${{ runner.temp }}/virustotal-results.json
+        run: node scripts/virustotal-scan.mjs
+
+      - name: Show release download and VirusTotal table
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          RELEASE_ASSETS_JSON: ${{ runner.temp }}/release-assets.json
+          VIRUSTOTAL_RESULTS_JSON: ${{ runner.temp }}/virustotal-results.json
+        run: |
+          set -euo pipefail
+          node scripts/release-summary.mjs | tee -a "$GITHUB_STEP_SUMMARY"
